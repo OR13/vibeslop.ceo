@@ -71,6 +71,7 @@ export function useSooey() {
   const [stopping, setStopping] = useState(false);
   const [draftReply, setDraftReply] = useState("");
   const [tokens, setTokens] = useState(0);
+  const [pendingTokens, setPendingTokens] = useState(0);
   const [suggestions, setSuggestions] = useState(prompts);
   const connection = useRef<Connection | null>(null);
   const bootAttempt = useRef<symbol | null>(null);
@@ -101,6 +102,7 @@ export function useSooey() {
     setStreaming(false);
     setStopping(false);
     setDraftReply("");
+    setPendingTokens(0);
   }
 
   async function boot(model: Model) {
@@ -177,7 +179,6 @@ export function useSooey() {
     let reply = "";
     let replyTopic = "";
     let followUps = "";
-    let redeemed = 0;
 
     try {
       // Leave room for the chat template and reply inside the model's 4K context.
@@ -204,40 +205,57 @@ export function useSooey() {
 
       for (const attempt of attempts) {
         let rawReply = "";
+        let streamedTokens = 0;
         let completionTokens: number | undefined;
-        const stream = await engine.chat.completions.create({
-          messages: [{ role: "system", content: attempt.instructions }, ...conversation],
-          stream: true,
-          stream_options: { include_usage: true },
-          max_tokens: 245,
-          temperature: attempt.temperature,
-          top_p: 0.9,
-          frequency_penalty: 0.25,
-          presence_penalty: 0.15,
-          seed: crypto.getRandomValues(new Uint32Array(1))[0] & 0x7fffffff,
-          extra_body: { enable_thinking: false },
-        });
-        for await (const chunk of stream) {
-          if (active.current !== run) break;
-          completionTokens = chunk.usage?.completion_tokens ?? completionTokens;
-          if (run.stop) break;
-          rawReply += chunk.choices[0]?.delta.content ?? "";
-          const visible = visibleReply(rawReply);
-          if (!replyTopic) {
-            const nextTopic = formatTopic(visible.match(/\[\[topic:([^\]\n]{1,160})\]\]/i)?.[1] ?? "");
-            if (nextTopic) {
-              setTopic(nextTopic);
-              replyTopic = nextTopic;
+        try {
+          const stream = await engine.chat.completions.create({
+            messages: [{ role: "system", content: attempt.instructions }, ...conversation],
+            stream: true,
+            stream_options: { include_usage: true },
+            max_tokens: 245,
+            temperature: attempt.temperature,
+            top_p: 0.9,
+            frequency_penalty: 0.25,
+            presence_penalty: 0.15,
+            seed: crypto.getRandomValues(new Uint32Array(1))[0] & 0x7fffffff,
+            extra_body: { enable_thinking: false },
+          });
+          for await (const chunk of stream) {
+            if (active.current !== run) break;
+            completionTokens = chunk.usage?.completion_tokens ?? completionTokens;
+            const choice = chunk.choices[0];
+            // WebLLM usually emits a delta per sampled token. The final usage
+            // corrects for tokens buffered together, such as parts of an emoji.
+            if (choice?.finish_reason === null) {
+              streamedTokens += 1;
+              setPendingTokens(streamedTokens);
             }
+            if (run.stop) {
+              // Drain the interrupted stream so its final usage still arrives.
+              if (choice?.finish_reason === null) engine.interruptGenerate();
+              continue;
+            }
+            if (!choice?.delta.content) continue;
+            rawReply += choice.delta.content;
+            const visible = visibleReply(rawReply);
+            if (!replyTopic) {
+              const nextTopic = formatTopic(visible.match(/\[\[topic:([^\]\n]{1,160})\]\]/i)?.[1] ?? "");
+              if (nextTopic) {
+                setTopic(nextTopic);
+                replyTopic = nextTopic;
+              }
+            }
+            followUps = visible.match(/\[\[next:([^\]\r\n]{1,360})\]\]/i)?.[1] ?? "";
+            reply = cleanReply(visible);
+            setDraftReply(reply);
           }
-          followUps = visible.match(/\[\[next:([^\]\r\n]{1,360})\]\]/i)?.[1] ?? "";
-          reply = cleanReply(visible);
-          setDraftReply(reply);
+        } finally {
+          if (active.current === run) {
+            setTokens((total) => total + (completionTokens ?? streamedTokens));
+            setPendingTokens(0);
+          }
         }
-        if (active.current !== run) break;
-        if (completionTokens !== undefined) redeemed += completionTokens;
-        else if (rawReply) redeemed += (await engine.tokenize(rawReply).catch(() => undefined))?.length ?? 0;
-        if (reply.trim() || run.stop) break;
+        if (reply.trim() || run.stop || active.current !== run) break;
       }
       if (active.current === run && !run.stop && (!replyTopic || !followUps) && reply.trim()) {
         const metadata = await generateFollowUps(engine, replyTopic || topic, requestText, reply, !replyTopic).catch(() => undefined);
@@ -266,7 +284,6 @@ export function useSooey() {
     } finally {
       if (active.current === run) {
         if (run.stop) append("system", "Generation stopped.");
-        setTokens((total) => total + redeemed);
         active.current = null;
         setStreaming(false);
         setStopping(false);
@@ -283,5 +300,5 @@ export function useSooey() {
     connection.current?.engine?.interruptGenerate();
   }
 
-  return { status, stage, progress, error, topic, messages, streaming, stopping, draftReply, tokens, suggestions, boot, cancelBoot, send, stop };
+  return { status, stage, progress, error, topic, messages, streaming, stopping, draftReply, tokens: tokens + pendingTokens, suggestions, boot, cancelBoot, send, stop };
 }
