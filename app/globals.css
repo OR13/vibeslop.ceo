@@ -60,7 +60,9 @@ h1, h2, h3, p { margin: 0; }
   font-size: 11px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
 }
 .link-state { margin-left: auto; color: var(--orange); font-size: 10px; letter-spacing: .06em; }
-.channel-metric { display: flex; align-items: center; gap: 4px 12px; margin-left: auto; color: var(--green); }
+.channel-actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; min-width: 0; margin-left: auto; }
+.channel-metric { display: flex; align-items: center; gap: 4px 12px; min-width: 0; color: var(--green); }
+.download-transcript { flex: none; white-space: nowrap; }
 .metric-label, .metric-value { display: inline-flex; gap: 5px; align-items: center; white-space: nowrap; text-transform: uppercase; }
 .metric-label { font-size: 10px; letter-spacing: .035em; }
 .metric-value { color: var(--muted); font-size: 9px; }
@@ -165,6 +167,9 @@ footer span { display: inline-flex; align-items: center; gap: 4px; }
   .shell { width: calc(100% - 40px); }
   .channel { flex-wrap: wrap; padding-block: 6px; row-gap: 2px; }
   .topic { flex-basis: 100%; order: 1; border-left: 0; padding: 0; }
+  .channel-actions { flex: 1 1 0; gap: 8px; }
+  .download-transcript { min-width: 44px; min-height: 44px; }
+  .download-transcript span { display: none; }
 }
 @media (max-width: 640px) {
   .shell { width: calc(100% - 28px); }
@@ -188,5 +193,6 @@ footer span { display: inline-flex; align-items: center; gap: 4px; }
   .session .line.system { font-size: 12px; }
   .session .line > :last-child { grid-column: 1 / -1; }
   .session .composer { gap: 6px; }
-  .session .suggestions button { min-height: 36px; }
+  .session .suggestions { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
+  .session .suggestions button { flex: none; min-height: 36px; max-width: 100%; }
 }

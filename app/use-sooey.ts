@@ -2,11 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { InitProgressReport, WebWorkerMLCEngine } from "@mlc-ai/web-llm";
-import { channel, formatTopic, models, replyFormat, requestForSooey, systemPrompt, visitorNick, withReplyEmojis, type Model } from "@/lib/sooey";
+import { assistantNick, channel, formatTopic, models, prompts, replyFormat, requestForSooey, suggestedPrompts, systemPrompt, visitorNick, withReplyEmojis, type Model } from "@/lib/sooey";
+import type { TranscriptTurn } from "@/lib/vcon";
 
 type Status = "idle" | "loading" | "ready" | "error";
 type Role = "user" | "assistant" | "system";
-type Message = { id: number; role: Role; text: string; time: string; generated?: boolean };
+type Message = { id: number; text: string; time: string } & ({ role: "system" } | TranscriptTurn);
 type Turn = { user: string; assistant: string };
 type Connection = { worker: Worker; engine?: WebWorkerMLCEngine };
 const instructions = `${systemPrompt}\n\n${replyFormat}`;
@@ -34,17 +35,29 @@ function cleanReply(reply: string) {
   return clean.trimStart();
 }
 
-async function generateTopic(engine: WebWorkerMLCEngine, previous: string, question: string, reply: string) {
+async function generateFollowUps(
+  engine: WebWorkerMLCEngine,
+  previous: string,
+  question: string,
+  reply: string,
+  needTopic: boolean,
+) {
+  const format = needTopic
+    ? "Start with Topic: followed by a neutral 3–8 word summary. Then write three questions, one per line."
+    : "Write three questions, one per line.";
   const summary = await engine.chat.completions.create({
     messages: [
-      { role: "system", content: "Summarize the subject of the latest exchange as a short IRC channel topic. Use 3–8 words in plain text. Focus on the latest exchange and use the previous topic only to resolve references. Keep named politicians and partisan references out of the topic. Output the topic only." },
+      { role: "system", content: `Suggest three short, distinct questions the human could ask next about the latest exchange. Each must end with a question mark. ${format} Keep named politicians and partisan references out of this output. Do not answer the questions.` },
       { role: "user", content: `Previous topic: ${previous}\nLatest message: ${question}\nReply excerpt: ${reply.slice(0, 500)}` },
     ],
-    max_tokens: 36,
-    temperature: 0.15,
+    max_tokens: 78,
+    temperature: 0.35,
     extra_body: { enable_thinking: false },
   });
-  return formatTopic(cleanReply(visibleReply(summary.choices[0]?.message.content ?? "")));
+  const lines = visibleReply(summary.choices[0]?.message.content ?? "").split(/\r?\n/);
+  const topic = lines.find((line) => /^\s*topic:/i.test(line)) ?? "";
+  const questions = lines.filter((line) => /\?$/.test(line.trim()) && line !== topic).join("|");
+  return { topic: formatTopic(topic), questions };
 }
 
 export function useSooey() {
@@ -52,11 +65,13 @@ export function useSooey() {
   const [stage, setStage] = useState<"gpu" | "runtime">("gpu");
   const [progress, setProgress] = useState<InitProgressReport>();
   const [error, setError] = useState("");
-  const [topic, setTopic] = useState("No topic yet");
+  const [topic, setTopic] = useState("");
   const [messages, setMessages] = useState<Message[]>([initialNotice]);
   const [streaming, setStreaming] = useState(false);
   const [stopping, setStopping] = useState(false);
   const [draftReply, setDraftReply] = useState("");
+  const [tokens, setTokens] = useState(0);
+  const [suggestions, setSuggestions] = useState(prompts);
   const connection = useRef<Connection | null>(null);
   const bootAttempt = useRef<symbol | null>(null);
   const active = useRef<{ stop: boolean } | null>(null);
@@ -70,9 +85,11 @@ export function useSooey() {
     active.current = null;
   }, []);
 
-  function append(role: Role, text: string, generated = false) {
-    const time = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
-    const message = { id: nextId.current++, role, text, time, generated };
+  function append(role: Role, text: string) {
+    const now = new Date();
+    const time = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+    const fields = { id: nextId.current++, text, time };
+    const message: Message = role === "system" ? { ...fields, role } : { ...fields, role, sentAt: now.toISOString() };
     setMessages((current) => [...current, message]);
   }
 
@@ -134,7 +151,7 @@ export function useSooey() {
       current.engine = engine;
       bootAttempt.current = null;
       setStatus("ready");
-      append("system", `@sooey has joined ${channel} · local inference online`);
+      append("system", `${assistantNick} has joined ${channel} · local inference online`);
       return true;
     } catch (cause) {
       if (bootAttempt.current !== attempt) return;
@@ -158,7 +175,9 @@ export function useSooey() {
     const requestText = requestForSooey(text);
     setStreaming(true);
     let reply = "";
-    let hasTopic = false;
+    let replyTopic = "";
+    let followUps = "";
+    let redeemed = 0;
 
     try {
       // Leave room for the chat template and reply inside the model's 4K context.
@@ -185,10 +204,12 @@ export function useSooey() {
 
       for (const attempt of attempts) {
         let rawReply = "";
+        let completionTokens: number | undefined;
         const stream = await engine.chat.completions.create({
           messages: [{ role: "system", content: attempt.instructions }, ...conversation],
           stream: true,
-          max_tokens: 220,
+          stream_options: { include_usage: true },
+          max_tokens: 245,
           temperature: attempt.temperature,
           top_p: 0.9,
           frequency_penalty: 0.25,
@@ -197,28 +218,41 @@ export function useSooey() {
           extra_body: { enable_thinking: false },
         });
         for await (const chunk of stream) {
-          if (active.current !== run || run.stop) break;
+          if (active.current !== run) break;
+          completionTokens = chunk.usage?.completion_tokens ?? completionTokens;
+          if (run.stop) break;
           rawReply += chunk.choices[0]?.delta.content ?? "";
           const visible = visibleReply(rawReply);
-          if (!hasTopic) {
+          if (!replyTopic) {
             const nextTopic = formatTopic(visible.match(/\[\[topic:([^\]\n]{1,160})\]\]/i)?.[1] ?? "");
             if (nextTopic) {
               setTopic(nextTopic);
-              hasTopic = true;
+              replyTopic = nextTopic;
             }
           }
+          followUps = visible.match(/\[\[next:([^\]\r\n]{1,360})\]\]/i)?.[1] ?? "";
           reply = cleanReply(visible);
           setDraftReply(reply);
         }
-        if (reply.trim() || run.stop || active.current !== run) break;
+        if (active.current !== run) break;
+        if (completionTokens !== undefined) redeemed += completionTokens;
+        else if (rawReply) redeemed += (await engine.tokenize(rawReply).catch(() => undefined))?.length ?? 0;
+        if (reply.trim() || run.stop) break;
       }
-      if (active.current === run && !run.stop && !hasTopic && reply.trim()) {
-        const nextTopic = await generateTopic(engine, topic, requestText, reply).catch(() => undefined);
-        if (active.current === run && !run.stop && nextTopic) setTopic(nextTopic);
+      if (active.current === run && !run.stop && (!replyTopic || !followUps) && reply.trim()) {
+        const metadata = await generateFollowUps(engine, replyTopic || topic, requestText, reply, !replyTopic).catch(() => undefined);
+        if (active.current === run && !run.stop && metadata) {
+          if (!replyTopic && metadata.topic) {
+            replyTopic = metadata.topic;
+            setTopic(replyTopic);
+          }
+          if (!followUps) followUps = metadata.questions;
+        }
       }
       if (active.current === run && reply.trim()) {
         const textReply = run.stop ? reply.trim() : withReplyEmojis(reply.trim(), text);
-        append("assistant", textReply, true);
+        append("assistant", textReply);
+        setSuggestions(suggestedPrompts(followUps, replyTopic || topic, text));
         turns.current = [...turns.current.slice(-9), { user: requestText, assistant: textReply }];
       } else if (active.current === run && !run.stop) {
         append("system", "Sooey returned an empty reply. Try sending again.");
@@ -227,11 +261,12 @@ export function useSooey() {
       if (active.current === run && !run.stop) {
         console.error("Sooey generation failed", cause);
         append("system", reply.trim() ? "Reply interrupted. Try sending again." : "Could not generate a reply. Try a shorter message or reload the tab.");
-        if (reply.trim()) append("assistant", reply.trim(), true);
+        if (reply.trim()) append("assistant", reply.trim());
       }
     } finally {
       if (active.current === run) {
         if (run.stop) append("system", "Generation stopped.");
+        setTokens((total) => total + redeemed);
         active.current = null;
         setStreaming(false);
         setStopping(false);
@@ -248,5 +283,5 @@ export function useSooey() {
     connection.current?.engine?.interruptGenerate();
   }
 
-  return { status, stage, progress, error, topic, messages, streaming, stopping, draftReply, boot, cancelBoot, send, stop };
+  return { status, stage, progress, error, topic, messages, streaming, stopping, draftReply, tokens, suggestions, boot, cancelBoot, send, stop };
 }

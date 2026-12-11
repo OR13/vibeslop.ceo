@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Activity, ArrowDown, ArrowRight, ChevronRight, Cpu, Hash, Square, Terminal } from "lucide-react";
-import { channel, models, prompts, slogans, visitorNick, type Model } from "@/lib/sooey";
+import { Activity, ArrowDown, ArrowRight, ChevronRight, Cpu, Download, Hash, Square, Terminal } from "lucide-react";
+import { assistantNick, channel, models, slogans, visitorNick, type Model } from "@/lib/sooey";
+import { createTranscriptVCon } from "@/lib/vcon";
 import { BootBackdrop } from "./boot-backdrop";
 import { useSooey } from "./use-sooey";
 
@@ -74,7 +75,7 @@ function BootProgress({ stage, progress, model, queued, onCancel }: BootState & 
 }
 
 export function Standup() {
-  const { status, stage, progress, error, topic, messages, streaming, stopping, draftReply, boot, cancelBoot, send, stop } = useSooey();
+  const { status, stage, progress, error, topic, messages, streaming, stopping, draftReply, tokens, suggestions, boot, cancelBoot, send, stop } = useSooey();
   const [model, setModel] = useState<Model>("2B");
   const [input, setInput] = useState("");
   const [bulletin, setBulletin] = useState(0);
@@ -84,10 +85,8 @@ export function Standup() {
   const atBottom = useRef(true);
   const ready = status === "ready";
   const loading = status === "loading";
+  const transcriptTurns = messages.filter((message) => message.role !== "system");
   const [acronym, slogan] = slogans[bulletin];
-  const words = [...messages.filter((message) => message.generated).map((message) => message.text), draftReply]
-    .join(" ").match(/\S+/g)?.length ?? 0;
-
   useEffect(() => {
     if (atBottom.current && transcript.current) {
       transcript.current.scrollTop = transcript.current.scrollHeight;
@@ -150,6 +149,21 @@ export function Standup() {
     void send(message);
   }
 
+  function downloadTranscript() {
+    const vcon = createTranscriptVCon(transcriptTurns, topic);
+    if (!vcon) return;
+
+    const file = new Blob([JSON.stringify(vcon, null, 2)], { type: "application/vcon" });
+    const url = URL.createObjectURL(file);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${channel.slice(1)}-${vcon.created_at.replace(/[:.]/g, "-")}.vcon`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
   return (
     <main ref={shell} className={ready ? "shell session" : "shell"}>
       {!ready && (
@@ -168,11 +182,18 @@ export function Standup() {
       <section className="panel terminal" aria-label="IRC chat">
         <header className="panel-heading channel">
           <div className="channel-name"><Hash size={16} aria-hidden="true" /><h2 aria-label={channel}>{channel.slice(1)}</h2></div>
-          <span className="topic" aria-live="polite" title={topic}>{topic}</span>
+          <span className="topic" aria-live="polite" title={topic || undefined}>{topic || "No topic yet"}</span>
           {ready ? (
-            <div className="channel-metric">
-              <span className="metric-label"><Activity size={13} aria-hidden="true" /> Gross Domestic Prose</span>
-              <span className="metric-value"><strong>{words.toLocaleString("en-US")}</strong> <span>words generated</span></span>
+            <div className="channel-actions">
+              <div className="channel-metric">
+                <span className="metric-label"><Activity size={13} aria-hidden="true" /> Gross Domestic Prose</span>
+                <span className="metric-value"><strong>{tokens.toLocaleString("en-US")}</strong> <span>tokens redeemed</span></span>
+              </div>
+              <button className="quiet download-transcript" type="button" aria-label="Download transcript"
+                title="Download transcript (.vcon)" disabled={!transcriptTurns.length} onClick={downloadTranscript}>
+                <Download size={15} aria-hidden="true" />
+                <span>Download transcript</span>
+              </button>
             </div>
           ) : <span className="link-state"><span className="led" /> {loading ? "BOOTING" : "STANDBY"}</span>}
         </header>
@@ -186,13 +207,13 @@ export function Standup() {
               {messages.map(({ id, role, text, time }) => (
                 <div className={`line ${role}`} key={id}>
                   <time>{time}</time>
-                  <span className="nick">{role === "assistant" ? "<@sooey>" : role === "user" ? `<${visitorNick}>` : "***"}</span>
+                  <span className="nick">{role === "assistant" ? `<${assistantNick}>` : role === "user" ? `<${visitorNick}>` : "***"}</span>
                   <p>{text}</p>
                 </div>
               ))}
             </div>
             {streaming && <div className="line assistant">
-              <time>{messages.at(-1)?.time}</time><span className="nick">&lt;@sooey&gt;</span>
+              <time>{messages.at(-1)?.time}</time><span className="nick">{`<${assistantNick}>`}</span>
               <p aria-live="off">{draftReply || "Typing…"} <span className="caret" aria-hidden="true">▌</span></p>
             </div>}
           </div>
@@ -236,9 +257,9 @@ export function Standup() {
           </div>
         )}
 
-        {ready && !messages.some(({ role }) => role === "user") && (
-          <div className="suggestions" aria-label="Conversation starters">
-            {prompts.map((prompt) => (
+        {ready && !streaming && (
+          <div className="suggestions" role="group" aria-label={transcriptTurns.length ? "Suggested next prompts" : "Conversation starters"}>
+            {suggestions.map((prompt) => (
               <button type="button" key={prompt} onClick={() => sendMessage(prompt)}>{prompt}</button>
             ))}
           </div>

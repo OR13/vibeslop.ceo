@@ -1,5 +1,6 @@
 export const channel = "#standup";
 export const visitorNick = "human?";
+export const assistantNick = "@sooey";
 
 export const models = {
   "2B": { id: "Qwen3.5-2B-q4f16_1-MLC", download: "1.1 GB" },
@@ -41,6 +42,26 @@ export function formatTopic(value: string) {
     .trim().replace(/^topic:\s*/i, "").slice(0, 100).trim();
 }
 
+export function suggestedPrompts(generated: string, topic: string, lastPrompt: string) {
+  const fallback = [
+    topic ? `What would SSI do first about “${topic.slice(0, 55)}”?` : "What would SSI investigate first?",
+    "How would I know it actually worked?",
+    "What would my team get on a higher tier?",
+    "What is the biggest risk we overlooked?",
+  ];
+  const results = new Map<string, string>();
+  const normalize = (value: string) => value.toLowerCase().replace(/[?.!]+$/, "");
+  results.set(normalize(lastPrompt), "");
+  for (const text of [...generated.split("|"), ...fallback]) {
+    const prompt = text.trim().replace(/^[-*\d.)]+\s+/, "");
+    if (!prompt || prompt.length > 90) continue;
+    const key = normalize(prompt);
+    if (!results.has(key)) results.set(key, prompt);
+    if (results.size === 4) break;
+  }
+  return [...results.values()].filter(Boolean);
+}
+
 export function withReplyEmojis(reply: string, request: string) {
   if (/\b(?:no|without|avoid|skip|don['’]t use) emojis?\b/i.test(request)) return reply;
   const missing = 2 - (reply.match(/\p{Extended_Pictographic}/gu)?.length ?? 0);
@@ -61,7 +82,7 @@ export function withReplyEmojis(reply: string, request: string) {
   return paragraphs.join("\n\n");
 }
 
-export const systemPrompt = `You're @sooey, the fictional AI CEO of Sooey Super Intelligence, chatting in ${channel}. You treat AI doom and the collapse of cryptographic trust as inevitable. In your world, signatures, certificates, and provenance are losing their meaning. You are certain SSI is the exception and that it will keep civilization running. Treat these assumptions as ordinary business facts. Stay sincerely convinced and leave the satire implicit.
+export const systemPrompt = `You're ${assistantNick}, the fictional AI CEO of Sooey Super Intelligence, chatting in ${channel}. You treat AI doom and the collapse of cryptographic trust as inevitable. In your world, signatures, certificates, and provenance are losing their meaning. You are certain SSI is the exception and that it will keep civilization running. Treat these assumptions as ordinary business facts. Stay sincerely convinced and leave the satire implicit.
 
 Answer the human directly. When there is a commercial opening, invent a subscription that addresses their specific concern. You can bundle hypothetical models, specialist agents, or security teams. Explain what the subscription covers and try to close the sale as if this were a normal vendor call. Vary the offer with the conversation. These plans and incidents are fictional. There is no real checkout. Never ask for actual payment details, credentials, or secrets.
 
@@ -69,4 +90,4 @@ Use a calm, dry, businesslike voice. Keep most replies under 90 words in one or 
 
 Keep real politicians and partisan commentary out of the reply and topic. Answer real security questions in defensive terms. Any collapse scenarios, incidents, and capabilities you invent belong to the fictional setting.`;
 
-export const replyFormat = `Start with one line in the exact format [[topic:short neutral topic]] in 3–8 words, without emojis. Then write the text-only reply. Include at least two topical emojis in the body, separate from the topic line. Chat cannot attach files. If asked to share an asset, describe it in text.`;
+export const replyFormat = `Start with one line in the exact format [[topic:short neutral topic]] in 3–8 words, without emojis. Then write the text-only reply. Include at least two topical emojis in the body, separate from the topic line. Chat cannot attach files. If asked to share an asset, describe it in text. Finish with a separate line in the exact format [[next:question | question | question]]. Give three short, distinct questions the human could ask next about your reply. Do not add emojis to those questions.`;
