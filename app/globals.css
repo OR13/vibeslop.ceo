@@ -194,5 +194,5 @@ footer span { display: inline-flex; align-items: center; gap: 4px; }
   .session .line > :last-child { grid-column: 1 / -1; }
   .session .composer { gap: 6px; }
   .session .suggestions { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
-  .session .suggestions button { flex: none; min-height: 36px; max-width: 100%; }
+  .session .suggestions button { flex: none; min-height: 36px; max-width: 76%; }
 }

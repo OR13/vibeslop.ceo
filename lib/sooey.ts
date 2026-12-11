@@ -43,8 +43,11 @@ export function formatTopic(value: string) {
 }
 
 export function suggestedPrompts(generated: string, topic: string, lastPrompt: string) {
+  const topicWords = topic.trim().split(/\s+/);
+  const shortTopic = topicWords.slice(0, 5).join(" ");
+  const followTopic = topic && !/^(what|why|when|where|how|who)\b/i.test(topic);
   const fallback = [
-    topic ? `What would SSI do first about “${topic.slice(0, 55)}”?` : "What would SSI investigate first?",
+    followTopic ? `How would SSI handle “${shortTopic}${topicWords.length > 5 ? "…" : ""}”?` : "What would SSI investigate first?",
     "How would I know it actually worked?",
     "What would my team get on a higher tier?",
     "What is the biggest risk we overlooked?",
@@ -53,8 +56,13 @@ export function suggestedPrompts(generated: string, topic: string, lastPrompt: s
   const normalize = (value: string) => value.toLowerCase().replace(/[?.!]+$/, "");
   results.set(normalize(lastPrompt), "");
   for (const text of [...generated.split("|"), ...fallback]) {
-    const prompt = text.trim().replace(/^[-*\d.)]+\s+/, "");
-    if (!prompt || prompt.length > 90) continue;
+    const question = text.trim()
+      .replace(/^[-*\d.)]+\s+/, "")
+      .replace(/^[\p{L}][\p{L}\p{N} _-]{0,18}:\s*/u, "")
+      .replace(/[?.!]+$/, "")
+      .trim();
+    if (!question || question.length >= 90) continue;
+    const prompt = `${question[0].toUpperCase()}${question.slice(1)}?`;
     const key = normalize(prompt);
     if (!results.has(key)) results.set(key, prompt);
     if (results.size === 4) break;
