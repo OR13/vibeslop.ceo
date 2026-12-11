@@ -2,11 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { InitProgressReport, WebWorkerMLCEngine } from "@mlc-ai/web-llm";
-import { channel, formatTopic, getAttachment, models, replyFormat, requestForSooey, systemPrompt, visitorNick, type Attachment, type Model } from "@/lib/sooey";
+import { channel, formatTopic, models, replyFormat, requestForSooey, systemPrompt, visitorNick, withReplyEmojis, type Model } from "@/lib/sooey";
 
 type Status = "idle" | "loading" | "ready" | "error";
 type Role = "user" | "assistant" | "system";
-type Message = { id: number; role: Role; text: string; time: string; generated?: boolean; attachment?: Attachment };
+type Message = { id: number; role: Role; text: string; time: string; generated?: boolean };
 type Turn = { user: string; assistant: string };
 type Connection = { worker: Worker; engine?: WebWorkerMLCEngine };
 const instructions = `${systemPrompt}\n\n${replyFormat}`;
@@ -24,14 +24,11 @@ function visibleReply(raw: string) {
 
 function cleanReply(reply: string) {
   const clean = reply
-    .replace(/^(?:\s*\[\[[a-z][\w -]*:[^\]\n]*\]\]\s*)+/i, "")
-    .replace(/\[\[(?:media|topic):[^\]\n]*(?:\]\]|\]?$)/gi, "");
-  // Local models sometimes improvise the first metadata key while streaming.
-  if (/^\s*\[\[[^\]\n]*$/.test(clean)) return "";
-  const lastBracket = clean.lastIndexOf("[");
-  const start = clean[lastBracket - 1] === "[" ? lastBracket - 1 : lastBracket;
-  const tail = clean.slice(start).toLowerCase();
-  if (start >= 0 && ["[[topic:", "[[media:"].some((marker) => marker.startsWith(tail))) {
+    .replace(/\[\[\s*["']?[a-z][\w -]*["']?\s*:[^\]\r\n]*(?:\]\]|\]?(?=\r?\n|$))/gi, "")
+    .replace(/^\s*(?:\[\[[^\]\r\n]*\]\][ \t]*(?:\r?\n|$))+/, "");
+  // Hide unfinished metadata while tokens are still arriving.
+  const start = clean.lastIndexOf("[[");
+  if (start >= 0 && /^\[\[[^\]\r\n]*\]?$/.test(clean.slice(start))) {
     return clean.slice(0, start).trimStart();
   }
   return clean.trimStart();
@@ -73,9 +70,9 @@ export function useSooey() {
     active.current = null;
   }, []);
 
-  function append(role: Role, text: string, generated = false, attachment?: Attachment) {
+  function append(role: Role, text: string, generated = false) {
     const time = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
-    const message = { id: nextId.current++, role, text, time, generated, attachment };
+    const message = { id: nextId.current++, role, text, time, generated };
     setMessages((current) => [...current, message]);
   }
 
@@ -162,7 +159,6 @@ export function useSooey() {
     setStreaming(true);
     let reply = "";
     let hasTopic = false;
-    let attachment: Attachment | undefined;
 
     try {
       // Leave room for the chat template and reply inside the model's 4K context.
@@ -214,16 +210,16 @@ export function useSooey() {
           reply = cleanReply(visible);
           setDraftReply(reply);
         }
-        attachment = getAttachment(visibleReply(rawReply), requestText);
-        if (reply.trim() || attachment || run.stop || active.current !== run) break;
+        if (reply.trim() || run.stop || active.current !== run) break;
       }
       if (active.current === run && !run.stop && !hasTopic && reply.trim()) {
         const nextTopic = await generateTopic(engine, topic, requestText, reply).catch(() => undefined);
         if (active.current === run && !run.stop && nextTopic) setTopic(nextTopic);
       }
-      if (active.current === run && (reply.trim() || (attachment && !run.stop))) {
-        append("assistant", reply.trim(), true, run.stop ? undefined : attachment);
-        if (reply.trim()) turns.current = [...turns.current.slice(-9), { user: requestText, assistant: reply.trim() }];
+      if (active.current === run && reply.trim()) {
+        const textReply = run.stop ? reply.trim() : withReplyEmojis(reply.trim(), text);
+        append("assistant", textReply, true);
+        turns.current = [...turns.current.slice(-9), { user: requestText, assistant: textReply }];
       } else if (active.current === run && !run.stop) {
         append("system", "Sooey returned an empty reply. Try sending again.");
       }

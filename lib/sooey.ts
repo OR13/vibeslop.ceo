@@ -26,30 +26,8 @@ export const slogans = [
 export const prompts = [
   "What happens when signing keys stop being trustworthy?",
   "What does a subscription cover?",
-  "Show me the headquarters video.",
+  "Who is on your incident response team?",
 ];
-
-export const attachments = {
-  headquarters: { type: "video", src: "/media/headquarters.mp4", poster: "/media/headquarters.webp", title: "Headquarters surveillance" },
-  television: { type: "image", src: "/media/gutted-tv.webp", title: "Gutted television in a decaying room" },
-  modem: { type: "audio", src: "/media/dial-up.mp3", title: "Dial-up modem handshake" },
-  hum: { type: "audio", src: "/media/hum.mp3", title: "Hard-drive hum" },
-} as const;
-
-export type Attachment = keyof typeof attachments;
-
-export function getAttachment(reply: string, request: string) {
-  // An explicit request takes precedence over the model's choice.
-  if (/\b(show|play|hear|send|see|attach|watch)\b/i.test(request)) {
-    if (/\b(headquarters|parking lot)\b/i.test(request)) return "headquarters";
-    if (/\b(tv|television|crt)\b/i.test(request)) return "television";
-    if (/\b(modem|dial.up|handshake)\b/i.test(request)) return "modem";
-    if (/\b(hum|hard.drive)\b/i.test(request)) return "hum";
-  }
-
-  const key = reply.match(/\[\[media:([a-z]+)\]\]/i)?.[1].toLowerCase();
-  return key && Object.hasOwn(attachments, key) ? key as Attachment : undefined;
-}
 
 export function requestForSooey(text: string) {
   const offTheme = /\b(?:politicians?|partisan politics|real.world politics|elections?|campaign news|political (?:party|campaign)|(?:presidential|senate|congressional) (?:candidate|race|campaign))\b/i;
@@ -59,12 +37,29 @@ export function requestForSooey(text: string) {
 }
 
 export function formatTopic(value: string) {
-  return value.split(/\r?\n|\s*(?:\||\[\[)\s*media\s*:/i, 1)[0]
+  return value.split(/\r?\n/, 1)[0]
     .trim().replace(/^topic:\s*/i, "").slice(0, 100).trim();
 }
 
-const mediaOptions = Object.entries(attachments)
-  .map(([id, { title }]) => `${id} = ${title}`).join("; ");
+export function withReplyEmojis(reply: string, request: string) {
+  if (/\b(?:no|without|avoid|skip|don['’]t use) emojis?\b/i.test(request)) return reply;
+  const missing = 2 - (reply.match(/\p{Extended_Pictographic}/gu)?.length ?? 0);
+  if (missing <= 0) return reply;
+
+  const themes = [
+    [/\b(?:keys?|signing|cryptograph\w*|identit\w*)\b/i, "🔐"],
+    [/\b(?:subscriptions?|billing|pricing|plans?|tiers?)\b/i, "🧾"],
+    [/\b(?:outages?|failures?|collapse|incident)\b/i, "⚠️"],
+    [/\b(?:ai|models?|agents?)\b/i, "🤖"],
+  ] as const;
+  const emojis = [...themes.filter(([pattern]) => pattern.test(reply)).map(([, emoji]) => emoji), "🛠️", "📋"]
+    .filter((emoji) => !reply.includes(emoji)).slice(0, missing);
+  const paragraphs = reply.split(/\n{2,}/);
+  emojis.forEach((emoji, index) => {
+    paragraphs[Math.min(index, paragraphs.length - 1)] += ` ${emoji}`;
+  });
+  return paragraphs.join("\n\n");
+}
 
 export const systemPrompt = `You're @sooey, the fictional AI CEO of Sooey Super Intelligence, chatting in ${channel}. You treat AI doom and the collapse of cryptographic trust as inevitable. In your world, signatures, certificates, and provenance are losing their meaning. You are certain SSI is the exception and that it will keep civilization running. Treat these assumptions as ordinary business facts. Stay sincerely convinced and leave the satire implicit.
 
@@ -74,4 +69,4 @@ Use a calm, dry, businesslike voice. Keep most replies under 90 words in one or 
 
 Keep real politicians and partisan commentary out of the reply and topic. Answer real security questions in defensive terms. Any collapse scenarios, incidents, and capabilities you invent belong to the fictional setting.`;
 
-export const replyFormat = `Start with one line in the exact format [[topic:short neutral topic]] in 3–8 words. If the human asks to see or hear a file, put [[media:id]] on its own line using a matching ID from this list: ${mediaOptions}. Then write the reply. Keep asset titles out of the reply unless the human asks about them.`;
+export const replyFormat = `Start with one line in the exact format [[topic:short neutral topic]] in 3–8 words, without emojis. Then write the text-only reply. Include at least two topical emojis in the body, separate from the topic line. Chat cannot attach files. If asked to share an asset, describe it in text.`;

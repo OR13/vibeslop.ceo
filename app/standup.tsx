@@ -1,9 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import Image from "next/image";
 import { Activity, ArrowDown, ArrowRight, ChevronRight, Cpu, Hash, Square, Terminal } from "lucide-react";
-import { attachments, channel, models, prompts, slogans, visitorNick, type Attachment, type Model } from "@/lib/sooey";
+import { channel, models, prompts, slogans, visitorNick, type Model } from "@/lib/sooey";
 import { BootBackdrop } from "./boot-backdrop";
 import { useSooey } from "./use-sooey";
 
@@ -28,18 +27,6 @@ function TypedSlogan({ slogan }: { slogan: string }) {
       <span className="slogan-layout">{slogan}</span>
       <span className="slogan-typed">{slogan.slice(0, length)}{length < slogan.length && <span className="slogan-caret">▌</span>}</span>
     </span>
-  );
-}
-
-function ReplyAttachment({ attachment }: { attachment: Attachment }) {
-  const asset = attachments[attachment];
-  return (
-    <figure className="attachment">
-      <figcaption>{asset.title}</figcaption>
-      {asset.type === "image" && <Image src={asset.src} alt={asset.title} width={960} height={640} loading="lazy" />}
-      {asset.type === "video" && <video controls playsInline preload="none" poster={asset.poster} src={asset.src} aria-label={asset.title} />}
-      {asset.type === "audio" && <audio controls preload="none" src={asset.src} aria-label={asset.title} />}
-    </figure>
   );
 }
 
@@ -196,11 +183,11 @@ export function Standup() {
               atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
             }}>
             <div role="log" aria-live="polite" aria-relevant="additions">
-              {messages.map(({ id, role, text, time, attachment }) => (
+              {messages.map(({ id, role, text, time }) => (
                 <div className={`line ${role}`} key={id}>
                   <time>{time}</time>
                   <span className="nick">{role === "assistant" ? "<@sooey>" : role === "user" ? `<${visitorNick}>` : "***"}</span>
-                  <div className="message-body"><p>{text}</p>{attachment && <ReplyAttachment attachment={attachment} />}</div>
+                  <p>{text}</p>
                 </div>
               ))}
             </div>
