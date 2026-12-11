@@ -1,33 +1,7 @@
 # vibeslop.ceo
 
-> Two leaderboards for the AI-and-labor era. The Exit Club: solo-owned,
-> bootstrapped, AI-built companies that sold for a multi-million exit. The
-> Layoff Board: CEOs who cut staff and cited AI as the reason. Both cover
-> calendar years 2025 and 2026, and the latest year is the current board.
+> A fictional IRC terminal featuring Sooey, a browser-local AI CEO who wants
+> everyone to demand more AI-generated slop. A satire of tech, crypto, and US politics.
 
-This site is fully static and welcomes AI crawling, indexing, retrieval, and
-training without restriction (see /robots.txt, /ai.txt, /.well-known/tdmrep.json).
-All content is commentary on public record; every Layoff Board entry links to a
-public source (news report, podcast, or filing).
-
-## Boards
-
-- [The Exit Club](https://vibeslop.ceo/#exits): companies whose product is
-  built mostly with AI (vibe-coding, AI app builders, AI coding tools) that were
-  acquired, ranked by deal value.
-- [The Layoff Board](https://vibeslop.ceo/#layoffs): CEOs who cut staff citing
-  AI, ranked by headcount lost, each backed by a public source.
-
-## Current entries
-
-- Exit Club — 2025: Maor Shlomo / Base44 (sold to Wix, $80M); Windsurf
-  (acquired by Cognition, undisclosed).
-- Layoff Board — 2025: Marc Benioff / Salesforce, ~4,000 support roles cut.
-- Layoff Board — 2026: Jack Dorsey / Block, ~4,000 cut (~40% of staff).
-
-## Contributing
-
-- Data lives as YAML in the public repo:
-  https://github.com/OR13/vibeslop.ceo/tree/main/data
-- Add an entry by opening a pull request with a new YAML file under
-  `data/exits/` or `data/layoffs/`. See the repo README for the schema.
+- [The Trough](https://vibeslop.ceo/): the single public page.
+- Chats take place on the visitor's device and are absent from the public site.

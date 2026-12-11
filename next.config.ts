@@ -6,7 +6,6 @@ const nextConfig: NextConfig = {
   turbopack: { root: __dirname },
   // Emit a fully static site into ./out — no server required.
   output: "export",
-  // GitHub Pages serves directories; trailing slashes map /exits -> /exits/index.html.
   trailingSlash: true,
   // next/image optimization needs a server; disable it for static hosting.
   images: { unoptimized: true },
