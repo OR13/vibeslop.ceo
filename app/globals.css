@@ -66,7 +66,7 @@ h1, h2, h3, p { margin: 0; }
 .metric-label, .metric-value { display: inline-flex; gap: 5px; align-items: center; white-space: nowrap; text-transform: uppercase; }
 .metric-label { font-size: 10px; letter-spacing: .035em; }
 .metric-value { color: var(--muted); font-size: 9px; }
-.metric-value strong { color: var(--green); font-size: 17px; font-weight: 500; }
+.metric-value strong { color: var(--green); font-size: 17px; font-weight: 500; font-variant-numeric: tabular-nums; }
 
 .terminal { display: flex; flex-direction: column; min-height: 381px; }
 .shell.session {

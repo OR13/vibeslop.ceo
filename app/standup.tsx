@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { Activity, ArrowDown, ArrowRight, ChevronRight, Cpu, Download, Hash, Square, Terminal } from "lucide-react";
 import { assistantNick, channel, models, slogans, visitorNick, type Model } from "@/lib/sooey";
 import { createTranscriptVCon } from "@/lib/vcon";
 import { BootBackdrop } from "./boot-backdrop";
-import { useSooey } from "./use-sooey";
+import { useSooey, type TokenMeter } from "./use-sooey";
 
 const modelOptions = Object.keys(models) as Model[];
 
@@ -74,8 +74,13 @@ function BootProgress({ stage, progress, model, queued, onCancel }: BootState & 
   );
 }
 
+function RedeemedTokens({ meter }: { meter: TokenMeter }) {
+  const count = useSyncExternalStore(meter.subscribe, meter.getSnapshot, () => 0);
+  return <span className="metric-value"><strong>{count.toLocaleString("en-US")}</strong> <span>tokens redeemed</span></span>;
+}
+
 export function Standup() {
-  const { status, stage, progress, error, topic, messages, streaming, stopping, draftReply, tokens, suggestions, boot, cancelBoot, send, stop } = useSooey();
+  const { status, stage, progress, error, topic, messages, streaming, stopping, draftReply, tokenMeter, suggestions, boot, cancelBoot, send, stop } = useSooey();
   const [model, setModel] = useState<Model>("2B");
   const [input, setInput] = useState("");
   const [bulletin, setBulletin] = useState(0);
@@ -187,7 +192,7 @@ export function Standup() {
             <div className="channel-actions">
               <div className="channel-metric">
                 <span className="metric-label"><Activity size={13} aria-hidden="true" /> Gross Domestic Prose</span>
-                <span className="metric-value"><strong>{tokens.toLocaleString("en-US")}</strong> <span>tokens redeemed</span></span>
+                <RedeemedTokens meter={tokenMeter} />
               </div>
               <button className="quiet download-transcript" type="button" aria-label="Download transcript"
                 title="Download transcript (.vcon)" disabled={!transcriptTurns.length} onClick={downloadTranscript}>
