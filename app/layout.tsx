@@ -1,8 +1,13 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 const title = "vibeslop.ceo — Few understand Sooey Super Intelligence (SSI).";
-const description = "Argue with Sooey, the fictional AI CEO of a security startup, in a browser-local IRC terminal.";
+const description = "An on-device IRC chat with Sooey, a fictional security CEO preparing for a collapse of digital trust.";
+
+export const viewport: Viewport = {
+  viewportFit: "cover",
+  interactiveWidget: "resizes-content",
+};
 
 export const metadata: Metadata = {
   title,

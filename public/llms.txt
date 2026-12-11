@@ -1,7 +1,7 @@
 # vibeslop.ceo
 
-> A fictional IRC terminal featuring Sooey, a browser-local AI CEO who wants
-> everyone to demand more AI-generated slop. A satire of cybersecurity and startup culture.
+> A fictional IRC terminal featuring Sooey, a browser-local AI CEO selling
+> security subscriptions for the end of digital trust.
 
 - [#standup](https://vibeslop.ceo/): the single public page.
 - Chats take place on the visitor's device and are absent from the public site.

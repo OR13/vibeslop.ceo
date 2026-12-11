@@ -92,6 +92,7 @@ export function Standup() {
   const [input, setInput] = useState("");
   const [bulletin, setBulletin] = useState(0);
   const [queued, setQueued] = useState(false);
+  const shell = useRef<HTMLElement>(null);
   const transcript = useRef<HTMLDivElement>(null);
   const atBottom = useRef(true);
   const ready = status === "ready";
@@ -105,6 +106,36 @@ export function Standup() {
       transcript.current.scrollTop = transcript.current.scrollHeight;
     }
   }, [messages, draftReply]);
+
+  useEffect(() => {
+    const element = shell.current;
+    const viewport = window.visualViewport;
+    if (!ready || !element || !viewport) return;
+
+    function fitChat() {
+      if (!element || !viewport) return;
+      if (viewport.scale === 1) {
+        element.style.setProperty("--chat-height", `${viewport.height}px`);
+        element.style.setProperty("--chat-top", `${viewport.offsetTop}px`);
+      } else {
+        element.style.removeProperty("--chat-height");
+        element.style.removeProperty("--chat-top");
+      }
+      if (atBottom.current && transcript.current) {
+        transcript.current.scrollTop = transcript.current.scrollHeight;
+      }
+    }
+
+    fitChat();
+    viewport.addEventListener("resize", fitChat);
+    viewport.addEventListener("scroll", fitChat);
+    return () => {
+      viewport.removeEventListener("resize", fitChat);
+      viewport.removeEventListener("scroll", fitChat);
+      element.style.removeProperty("--chat-height");
+      element.style.removeProperty("--chat-top");
+    };
+  }, [ready]);
 
   async function startBoot(message?: string) {
     setQueued(Boolean(message));
@@ -133,15 +164,19 @@ export function Standup() {
   }
 
   return (
-    <main className="shell">
-      <header className="mast">
-        <div className="wordmark"><span className="brand-mark"><Terminal size={19} aria-hidden="true" /></span> vibeslop<span className="domain">.ceo</span></div>
-        <span className="local"><span className="led" /> LOCAL TERMINAL</span>
-      </header>
+    <main ref={shell} className={ready ? "shell session" : "shell"}>
+      {!ready && (
+        <>
+          <header className="mast">
+            <div className="wordmark"><span className="brand-mark"><Terminal size={19} aria-hidden="true" /></span> vibeslop<span className="domain">.ceo</span></div>
+            <span className="local"><span className="led" /> LOCAL TERMINAL</span>
+          </header>
 
-      <section className="intro" aria-labelledby="tagline">
-        <h1 id="tagline">Few understand<br />Sooey Super Intelligence <span>(SSI).</span></h1>
-      </section>
+          <section className="intro" aria-labelledby="tagline">
+            <h1 id="tagline">Few understand<br />Sooey Super Intelligence <span>(SSI).</span></h1>
+          </section>
+        </>
+      )}
 
       <section className="panel terminal" aria-label="IRC chat">
         <header className="panel-heading channel">
@@ -225,14 +260,14 @@ export function Standup() {
           <label className="sr-only" htmlFor="message">Message to Sooey</label>
           <span aria-hidden="true" className="prompt-char">{">"}</span>
           <input id="message" value={input} onChange={(event) => setInput(event.target.value)} maxLength={800}
-            disabled={loading} autoComplete="off" placeholder={`Message ${channel}`} />
+            disabled={loading} autoComplete="off" enterKeyHint="send" placeholder={`Message ${channel}`} />
           {streaming ? (
             <button className="quiet" type="button" onClick={stop} disabled={stopping}><Square size={12} /> {stopping ? "Stopping…" : "Stop generating"}</button>
           ) : <button className="quiet" type="submit" disabled={loading || !input.trim()}>{loading ? "Booting…" : ready ? "Send" : "Boot & send"} <ArrowRight size={15} /></button>}
         </form>
       </section>
 
-      <footer><span>FICTIONAL COMPANY · TECH SATIRE</span><span><ArrowDown size={12} /> MODEL DOWNLOAD · ON-DEVICE CHAT</span></footer>
+      {!ready && <footer><span>FICTIONAL COMPANY · TECH SATIRE</span><span><ArrowDown size={12} /> MODEL DOWNLOAD · ON-DEVICE CHAT</span></footer>}
       <noscript>Enable JavaScript to boot Sooey and use the terminal.</noscript>
     </main>
   );

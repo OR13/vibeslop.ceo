@@ -23,7 +23,11 @@ function visibleReply(raw: string) {
 }
 
 function cleanReply(reply: string) {
-  const clean = reply.replace(/\[\[(?:media|topic):[^\]\n]*(?:\]\]|\]?$)/gi, "");
+  const clean = reply
+    .replace(/^(?:\s*\[\[[a-z][\w -]*:[^\]\n]*\]\]\s*)+/i, "")
+    .replace(/\[\[(?:media|topic):[^\]\n]*(?:\]\]|\]?$)/gi, "");
+  // Local models sometimes improvise the first metadata key while streaming.
+  if (/^\s*\[\[[^\]\n]*$/.test(clean)) return "";
   const lastBracket = clean.lastIndexOf("[");
   const start = clean[lastBracket - 1] === "[" ? lastBracket - 1 : lastBracket;
   const tail = clean.slice(start).toLowerCase();
@@ -179,8 +183,8 @@ export function useSooey() {
         { role: "user" as const, content: requestText },
       ];
       const attempts = [
-        { instructions, temperature: 1.05 },
-        { instructions: `${systemPrompt}\n\nReply in plain text without metadata. Keep it short and pivot to the company's work if the question is outside the setting.`, temperature: 0.75 },
+        { instructions, temperature: 0.8 },
+        { instructions: `${systemPrompt}\n\nReply in plain text without metadata. Keep it short and pivot to the company's work if the question is outside the setting.`, temperature: 0.65 },
       ];
 
       for (const attempt of attempts) {
@@ -188,11 +192,11 @@ export function useSooey() {
         const stream = await engine.chat.completions.create({
           messages: [{ role: "system", content: attempt.instructions }, ...conversation],
           stream: true,
-          max_tokens: 520,
+          max_tokens: 220,
           temperature: attempt.temperature,
-          top_p: 0.94,
-          frequency_penalty: 0.35,
-          presence_penalty: 0.25,
+          top_p: 0.9,
+          frequency_penalty: 0.25,
+          presence_penalty: 0.15,
           seed: crypto.getRandomValues(new Uint32Array(1))[0] & 0x7fffffff,
           extra_body: { enable_thinking: false },
         });

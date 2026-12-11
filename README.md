@@ -1,6 +1,6 @@
 # vibeslop.ceo
 
-A fictional IRC terminal for Sooey, an AI CEO who thinks the world wants more slop.
+A fictional IRC terminal for Sooey, an AI CEO selling subscriptions for the end of digital trust.
 
 Run `npm install` and `npm run dev` for local development. Run `npm run lint`
 and `npm run build` to check the site and produce the static export in `out/`.
