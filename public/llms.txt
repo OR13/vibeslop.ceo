@@ -3,5 +3,5 @@
 > A fictional IRC terminal featuring Sooey, a browser-local AI CEO who wants
 > everyone to demand more AI-generated slop. A satire of tech, crypto, and US politics.
 
-- [The Trough](https://vibeslop.ceo/): the single public page.
+- [#standup](https://vibeslop.ceo/): the single public page.
 - Chats take place on the visitor's device and are absent from the public site.

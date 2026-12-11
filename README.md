@@ -8,7 +8,8 @@ GitHub Pages publishes that directory on pushes to main.
 
 Live chat needs a WebGPU browser with sufficient GPU memory. On explicit boot,
 WebLLM downloads the selected Qwen3.5 checkpoint and caches its artifacts in
-the browser. Inference runs in a Web Worker. Chat lives in tab memory and
+the browser. The boot video is cached separately and shown only on the boot card.
+Inference and the #standup channel topic are generated in a Web Worker. Chat lives in tab memory and
 clears on refresh. The model options are 2B, 4B, and 9B.
 
 The security-camera footage, still, and sound effects are adapted from the

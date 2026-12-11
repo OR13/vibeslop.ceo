@@ -1,5 +1,5 @@
-import { Trough } from "./trough";
+import { Standup } from "./standup";
 
 export default function Home() {
-  return <Trough />;
+  return <Standup />;
 }

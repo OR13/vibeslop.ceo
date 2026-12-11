@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Image from "next/image";
-import { Activity, ArrowDown, ArrowRight, ChevronRight, Cpu, Hash, Pause, Play, Square, Terminal } from "lucide-react";
-import { attachments, models, prompts, slogans, type Attachment, type Model } from "@/lib/sooey";
+import { Activity, ArrowDown, ArrowRight, ChevronRight, Cpu, Hash, Square, Terminal } from "lucide-react";
+import { attachments, channel, models, prompts, slogans, type Attachment, type Model } from "@/lib/sooey";
+import { BootBackdrop } from "./boot-backdrop";
 import { useSooey } from "./use-sooey";
 
 const modelOptions = Object.keys(models) as Model[];
@@ -85,15 +86,12 @@ function BootProgress({ stage, progress, model, queued, onCancel }: BootState & 
   );
 }
 
-export function Trough() {
-  const { status, stage, progress, error, messages, streaming, stopping, draftReply, boot, cancelBoot, send, stop } = useSooey();
+export function Standup() {
+  const { status, stage, progress, error, topic, messages, streaming, stopping, draftReply, boot, cancelBoot, send, stop } = useSooey();
   const [model, setModel] = useState<Model>("2B");
   const [input, setInput] = useState("");
   const [bulletin, setBulletin] = useState(16);
   const [queued, setQueued] = useState(false);
-  const [videoError, setVideoError] = useState(false);
-  const [playing, setPlaying] = useState(false);
-  const video = useRef<HTMLVideoElement>(null);
   const transcript = useRef<HTMLDivElement>(null);
   const atBottom = useRef(true);
   const ready = status === "ready";
@@ -107,20 +105,6 @@ export function Trough() {
       transcript.current.scrollTop = transcript.current.scrollHeight;
     }
   }, [messages, draftReply]);
-
-  useEffect(() => {
-    const media = video.current;
-    if (media && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      void media.play().catch(() => {});
-    }
-  }, []);
-
-  function toggleBackground() {
-    const media = video.current;
-    if (!media) return;
-    if (media.paused) void media.play().catch(() => setVideoError(true));
-    else media.pause();
-  }
 
   async function startBoot(message?: string) {
     setQueued(Boolean(message));
@@ -150,21 +134,9 @@ export function Trough() {
 
   return (
     <main className="shell">
-      <div className="landfill" aria-hidden="true">
-        <video ref={video} muted loop playsInline preload="none" poster="/media/landfill.webp" src="/media/landfill.mp4"
-          onPlaying={() => setPlaying(true)} onPause={() => setPlaying(false)} onError={() => setVideoError(true)} />
-      </div>
       <header className="mast">
         <div className="wordmark"><span className="brand-mark"><Terminal size={19} aria-hidden="true" /></span> vibeslop<span className="domain">.ceo</span></div>
-        <div className="mast-controls">
-          <span className="local"><span className="led" /> LOCAL TERMINAL</span>
-          {videoError ? <span className="local">STILL FRAME</span> : (
-            <button className="background-control" type="button" onClick={toggleBackground}>
-              {playing ? <Pause size={14} aria-hidden="true" /> : <Play size={14} aria-hidden="true" />}
-              {playing ? "Pause background" : "Play background"}
-            </button>
-          )}
-        </div>
+        <span className="local"><span className="led" /> LOCAL TERMINAL</span>
       </header>
 
       <section className="intro" aria-labelledby="tagline">
@@ -173,8 +145,8 @@ export function Trough() {
 
       <section className="panel terminal" aria-label="IRC chat">
         <header className="panel-heading channel">
-          <div className="channel-name"><Hash size={16} aria-hidden="true" /><h2>trough</h2></div>
-          <span className="topic">Global consensus pending your reply</span>
+          <div className="channel-name"><Hash size={16} aria-hidden="true" /><h2 aria-label={channel}>{channel.slice(1)}</h2></div>
+          <span className="topic" aria-live="polite" title={topic}>{topic}</span>
           {ready ? (
             <div className="channel-metric">
               <span className="metric-label"><Activity size={13} aria-hidden="true" /> Gross Domestic Prose</span>
@@ -204,8 +176,9 @@ export function Trough() {
           </div>
         ) : (
           <div className="boot-stage">
-            <div className="boot-lines" aria-hidden="true"><span>00:00</span> <b>***</b> guest_013 has joined #trough</div>
+            <div className="boot-lines" aria-hidden="true"><span>00:00</span> <b>***</b> guest_013 has joined {channel}</div>
             <div className={loading ? "boot-card booting" : "boot-card"}>
+              <BootBackdrop />
               <div className="boot-content">
                 <div className="boot-label"><Cpu size={15} aria-hidden="true" /> LOCAL INFERENCE</div>
                 <h3>{loading ? "Sooey is booting." : "Call Sooey."}</h3>
@@ -252,7 +225,7 @@ export function Trough() {
           <label className="sr-only" htmlFor="message">Message to Sooey</label>
           <span aria-hidden="true" className="prompt-char">{">"}</span>
           <input id="message" value={input} onChange={(event) => setInput(event.target.value)} maxLength={800}
-            disabled={loading} autoComplete="off" placeholder="Message #trough" />
+            disabled={loading} autoComplete="off" placeholder={`Message ${channel}`} />
           {streaming ? (
             <button className="quiet" type="button" onClick={stop} disabled={stopping}><Square size={12} /> {stopping ? "Stopping…" : "Stop generating"}</button>
           ) : <button className="quiet" type="submit" disabled={loading || !input.trim()}>{loading ? "Booting…" : ready ? "Send" : "Boot & send"} <ArrowRight size={15} /></button>}

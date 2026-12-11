@@ -2,14 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { InitProgressReport, WebWorkerMLCEngine } from "@mlc-ai/web-llm";
-import { getAttachment, greeting, models, systemPrompt, type Attachment, type Model } from "@/lib/sooey";
+import { channel, getAttachment, greeting, models, systemPrompt, type Attachment, type Model } from "@/lib/sooey";
 
 type Status = "idle" | "loading" | "ready" | "error";
 type Role = "user" | "assistant" | "system";
 type Message = { id: number; role: Role; text: string; time: string; generated?: boolean; attachment?: Attachment };
 type Turn = { user: string; assistant: string };
 type Connection = { worker: Worker; engine?: WebWorkerMLCEngine };
-const initialNotice: Message = { id: 0, role: "system", time: "00:00", text: "guest_013 has joined #trough" };
+const initialNotice: Message = { id: 0, role: "system", time: "00:00", text: `guest_013 has joined ${channel}` };
 
 function visibleReply(raw: string) {
   const text = raw.trimStart();
@@ -22,7 +22,20 @@ function visibleReply(raw: string) {
 }
 
 function cleanReply(reply: string) {
-  return reply.replace(/\[\[media:[^\]\n]*(?:\]\]|\]?$)/gi, "").replace(/\[\[?(?:m(?:e(?:d(?:i(?:a)?)?)?)?)?$/i, "").trimStart();
+  const clean = reply.replace(/\[\[(?:media|topic):[^\]\n]*(?:\]\]|\]?$)/gi, "");
+  const lastBracket = clean.lastIndexOf("[");
+  const start = clean[lastBracket - 1] === "[" ? lastBracket - 1 : lastBracket;
+  const tail = clean.slice(start).toLowerCase();
+  if (start >= 0 && ["[[topic:", "[[media:"].some((marker) => marker.startsWith(tail))) {
+    return clean.slice(0, start).trimStart();
+  }
+  return clean.trimStart();
+}
+
+function summarizeInput(text: string) {
+  const words = text.match(/\S+/g) ?? [];
+  const snippet = words.slice(0, 9).join(" ");
+  return snippet.length > 76 || words.length > 9 ? `${snippet.slice(0, 76).trimEnd()}…` : snippet;
 }
 
 export function useSooey() {
@@ -30,6 +43,7 @@ export function useSooey() {
   const [stage, setStage] = useState<"gpu" | "runtime">("gpu");
   const [progress, setProgress] = useState<InitProgressReport>();
   const [error, setError] = useState("");
+  const [topic, setTopic] = useState("Global consensus pending your reply");
   const [messages, setMessages] = useState<Message[]>([initialNotice]);
   const [streaming, setStreaming] = useState(false);
   const [stopping, setStopping] = useState(false);
@@ -71,6 +85,8 @@ export function useSooey() {
     setProgress(undefined);
     setStage("gpu");
     setStatus("loading");
+    // Best effort: reduce the chance of large cached model files being evicted.
+    void navigator.storage?.persist?.().catch(() => {});
 
     function fail(message: string) {
       disconnect();
@@ -109,7 +125,7 @@ export function useSooey() {
       current.engine = engine;
       bootAttempt.current = null;
       setStatus("ready");
-      append("system", "@sooey has joined #trough · local inference online");
+      append("system", `@sooey has joined ${channel} · local inference online`);
       if (!turns.current.length) append("assistant", greeting);
       return true;
     } catch (cause) {
@@ -134,6 +150,7 @@ export function useSooey() {
     setStreaming(true);
     let rawReply = "";
     let reply = "";
+    let hasTopic = false;
 
     try {
       // Leave room for the chat template and reply inside the model's 4K context.
@@ -163,7 +180,15 @@ export function useSooey() {
       for await (const chunk of stream) {
         if (active.current !== run || run.stop) break;
         rawReply += chunk.choices[0]?.delta.content ?? "";
-        reply = cleanReply(visibleReply(rawReply));
+        const visible = visibleReply(rawReply);
+        if (!hasTopic) {
+          const nextTopic = visible.match(/\[\[topic:([^\]\n]{1,100})\]\]/i)?.[1].trim();
+          if (nextTopic) {
+            setTopic(nextTopic);
+            hasTopic = true;
+          }
+        }
+        reply = cleanReply(visible);
         setDraftReply(reply);
       }
       if (active.current === run && reply.trim()) {
@@ -180,6 +205,7 @@ export function useSooey() {
       }
     } finally {
       if (active.current === run) {
+        if (!hasTopic) setTopic(summarizeInput(text));
         if (run.stop) append("system", "Generation stopped.");
         active.current = null;
         setStreaming(false);
@@ -197,5 +223,5 @@ export function useSooey() {
     connection.current?.engine?.interruptGenerate();
   }
 
-  return { status, stage, progress, error, messages, streaming, stopping, draftReply, boot, cancelBoot, send, stop };
+  return { status, stage, progress, error, topic, messages, streaming, stopping, draftReply, boot, cancelBoot, send, stop };
 }
