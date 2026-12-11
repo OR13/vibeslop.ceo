@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { InitProgressReport, WebWorkerMLCEngine } from "@mlc-ai/web-llm";
-import { channel, formatTopic, getAttachment, models, replyFormat, systemPrompt, visitorNick, type Attachment, type Model } from "@/lib/sooey";
+import { channel, formatTopic, getAttachment, models, replyFormat, requestForSooey, systemPrompt, visitorNick, type Attachment, type Model } from "@/lib/sooey";
 
 type Status = "idle" | "loading" | "ready" | "error";
 type Role = "user" | "assistant" | "system";
@@ -154,8 +154,8 @@ export function useSooey() {
     const run = { stop: false };
     active.current = run;
     append("user", text);
+    const requestText = requestForSooey(text);
     setStreaming(true);
-    let rawReply = "";
     let reply = "";
     let hasTopic = false;
     let attachment: Attachment | undefined;
@@ -163,7 +163,7 @@ export function useSooey() {
     try {
       // Leave room for the chat template and reply inside the model's 4K context.
       const history: Turn[] = [];
-      let budget = 2900 - (await engine.tokenize(instructions + text)).length;
+      let budget = 2900 - (await engine.tokenize(instructions + requestText)).length;
       if (budget < 0) throw new Error("Input exceeds context budget");
       for (const turn of [...turns.current].reverse()) {
         budget -= (await engine.tokenize(turn.user + turn.assistant)).length + 20;
@@ -176,7 +176,7 @@ export function useSooey() {
           { role: "user" as const, content: user },
           { role: "assistant" as const, content: assistant },
         ]),
-        { role: "user" as const, content: text },
+        { role: "user" as const, content: requestText },
       ];
       const attempts = [
         { instructions, temperature: 1.05 },
@@ -184,7 +184,7 @@ export function useSooey() {
       ];
 
       for (const attempt of attempts) {
-        rawReply = "";
+        let rawReply = "";
         const stream = await engine.chat.completions.create({
           messages: [{ role: "system", content: attempt.instructions }, ...conversation],
           stream: true,
@@ -210,16 +210,16 @@ export function useSooey() {
           reply = cleanReply(visible);
           setDraftReply(reply);
         }
-        attachment = getAttachment(visibleReply(rawReply));
+        attachment = getAttachment(visibleReply(rawReply), requestText);
         if (reply.trim() || attachment || run.stop || active.current !== run) break;
       }
       if (active.current === run && !run.stop && !hasTopic && reply.trim()) {
-        const nextTopic = await generateTopic(engine, topic, text, reply).catch(() => undefined);
+        const nextTopic = await generateTopic(engine, topic, requestText, reply).catch(() => undefined);
         if (active.current === run && !run.stop && nextTopic) setTopic(nextTopic);
       }
       if (active.current === run && (reply.trim() || (attachment && !run.stop))) {
         append("assistant", reply.trim(), true, run.stop ? undefined : attachment);
-        if (reply.trim()) turns.current = [...turns.current.slice(-9), { user: text, assistant: reply.trim() }];
+        if (reply.trim()) turns.current = [...turns.current.slice(-9), { user: requestText, assistant: reply.trim() }];
       } else if (active.current === run && !run.stop) {
         append("system", "Sooey returned an empty reply. Try sending again.");
       }

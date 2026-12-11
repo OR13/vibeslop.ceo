@@ -38,9 +38,23 @@ export const attachments = {
 
 export type Attachment = keyof typeof attachments;
 
-export function getAttachment(reply: string) {
+export function getAttachment(reply: string, request: string) {
   const key = reply.match(/\[\[media:([a-z]+)\]\]/i)?.[1].toLowerCase();
-  return key && Object.hasOwn(attachments, key) ? key as Attachment : undefined;
+  if (key && Object.hasOwn(attachments, key)) return key as Attachment;
+
+  // An explicit request can still open one of the packaged assets if the model omits its marker.
+  if (!/\b(show|play|hear|send|see|attach|watch)\b/i.test(request)) return;
+  if (/\b(headquarters|parking lot)\b/i.test(request)) return "headquarters";
+  if (/\b(tv|television|crt)\b/i.test(request)) return "television";
+  if (/\b(modem|dial.up|handshake)\b/i.test(request)) return "modem";
+  if (/\b(hum|hard.drive)\b/i.test(request)) return "hum";
+}
+
+export function requestForSooey(text: string) {
+  const offTheme = /\b(?:politicians?|partisan politics|real.world politics|elections?|campaign news|political (?:party|campaign)|(?:presidential|senate|congressional) (?:candidate|race|campaign))\b/i;
+  return offTheme.test(text)
+    ? "The human asked about something outside the setting. Start a fresh discussion about your fictional company or a cybersecurity issue. Keep the off-theme subject out of the reply and channel topic."
+    : text;
 }
 
 export function formatTopic(value: string) {
