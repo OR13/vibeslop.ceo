@@ -8,6 +8,28 @@ import { useSooey } from "./use-sooey";
 
 const modelOptions = Object.keys(models) as Model[];
 
+function TypedSlogan({ slogan }: { slogan: string }) {
+  const [length, setLength] = useState(0);
+
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let count = 0;
+    const timer = window.setInterval(() => {
+      count += 1;
+      setLength(count);
+      if (count === slogan.length) window.clearInterval(timer);
+    }, 24);
+    return () => window.clearInterval(timer);
+  }, [slogan]);
+
+  return (
+    <span className="slogan-copy" aria-hidden="true">
+      <span className="slogan-layout">{slogan}</span>
+      <span className="slogan-typed">{slogan.slice(0, length)}{length < slogan.length && <span className="slogan-caret">▌</span>}</span>
+    </span>
+  );
+}
+
 function ReplyAttachment({ attachment }: { attachment: Attachment }) {
   const asset = attachments[attachment];
   return (
@@ -65,7 +87,7 @@ function BootProgress({ stage, progress, model, queued, onCancel }: BootState & 
 
 export function Trough() {
   const { status, stage, progress, error, messages, streaming, stopping, draftReply, boot, cancelBoot, send, stop } = useSooey();
-  const [model, setModel] = useState<Model>("4B");
+  const [model, setModel] = useState<Model>("2B");
   const [input, setInput] = useState("");
   const [bulletin, setBulletin] = useState(16);
   const [queued, setQueued] = useState(false);
@@ -147,102 +169,94 @@ export function Trough() {
 
       <section className="intro" aria-labelledby="tagline">
         <h1 id="tagline">Few understand<br />Sooey Super Intelligence <span>(SSI).</span></h1>
-        <p>An AI CEO wants you to ask for more slop. Tell him what you really think.</p>
       </section>
 
-      <div className="board">
-        <section className="panel terminal" aria-label="IRC chat">
-          <header className="panel-heading channel">
-            <div className="channel-name"><Hash size={16} aria-hidden="true" /><h2>trough</h2></div>
-            <span className="topic">Global consensus pending your reply</span>
-            <span className={ready ? "link-state live" : "link-state"}><span className="led" /> {ready ? "ONLINE" : loading ? "BOOTING" : "STANDBY"}</span>
-          </header>
+      <section className="panel terminal" aria-label="IRC chat">
+        <header className="panel-heading channel">
+          <div className="channel-name"><Hash size={16} aria-hidden="true" /><h2>trough</h2></div>
+          <span className="topic">Global consensus pending your reply</span>
           {ready ? (
-            <div className="transcript" ref={transcript} tabIndex={0} aria-label="Chat history"
-              onScroll={(event) => {
-                const el = event.currentTarget;
-                atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
-              }}>
-              <div role="log" aria-live="polite" aria-relevant="additions">
-                {messages.map(({ id, role, text, time, attachment }) => (
-                  <div className={`line ${role}`} key={id}>
-                    <time>{time}</time>
-                    <span className="nick">{role === "assistant" ? "<@sooey>" : role === "user" ? "<guest_013>" : "***"}</span>
-                    <div className="message-body"><p>{text}</p>{attachment && <ReplyAttachment attachment={attachment} />}</div>
-                  </div>
-                ))}
-              </div>
-              {streaming && <div className="line assistant">
-                <time>{messages.at(-1)?.time}</time><span className="nick">&lt;@sooey&gt;</span>
-                <p aria-live="off">{draftReply || "Typing…"} <span className="caret" aria-hidden="true">▌</span></p>
-              </div>}
+            <div className="channel-metric">
+              <span className="metric-label"><Activity size={13} aria-hidden="true" /> Gross Domestic Prose</span>
+              <span className="metric-value"><strong>{words.toLocaleString("en-US")}</strong> <span>words generated</span></span>
             </div>
-          ) : (
-            <div className="boot-stage">
-              <div className="boot-lines" aria-hidden="true"><span>00:00</span> <b>***</b> guest_013 has joined #trough</div>
-              <div className={loading ? "boot-card booting" : "boot-card"}>
-                <div className="boot-content">
-                  <div className="boot-label"><Cpu size={15} aria-hidden="true" /> LOCAL INFERENCE</div>
-                  <h3>{loading ? "Sooey is booting." : "Call Sooey."}</h3>
-                  {loading ? (
-                    <BootProgress stage={stage} progress={progress} model={model} queued={queued} onCancel={cancelBoot} />
-                  ) : (
-                    <>
-                      <p>First boot downloads the model. Your chat runs on this device.</p>
-                      <div className="boot-actions">
-                        <label className="model-select">
-                          <span className="sr-only">Model size</span>
-                          <select value={model} onChange={(event) => setModel(event.target.value as Model)}>
-                            {modelOptions.map((size) => <option key={size} value={size}>{size} · ~{models[size].download}</option>)}
-                          </select>
-                        </label>
-                        <button type="button" className="primary" onClick={() => void startBoot()}>{status === "error" ? "Retry boot" : "Boot Sooey"} <ArrowRight size={16} /></button>
-                      </div>
-                    </>
-                  )}
-                  {error && <p className="boot-error" role="alert">{error}</p>}
+          ) : <span className="link-state"><span className="led" /> {loading ? "BOOTING" : "STANDBY"}</span>}
+        </header>
+        {ready ? (
+          <div className="transcript" ref={transcript} tabIndex={0} aria-label="Chat history"
+            onScroll={(event) => {
+              const el = event.currentTarget;
+              atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
+            }}>
+            <div role="log" aria-live="polite" aria-relevant="additions">
+              {messages.map(({ id, role, text, time, attachment }) => (
+                <div className={`line ${role}`} key={id}>
+                  <time>{time}</time>
+                  <span className="nick">{role === "assistant" ? "<@sooey>" : role === "user" ? "<guest_013>" : "***"}</span>
+                  <div className="message-body"><p>{text}</p>{attachment && <ReplyAttachment attachment={attachment} />}</div>
                 </div>
-              </div>
-            </div>
-          )}
-
-          {ready && messages.length <= 3 && (
-            <div className="suggestions" aria-label="Conversation starters">
-              {prompts.map((prompt) => (
-                <button type="button" key={prompt} onClick={() => sendMessage(prompt)}>{prompt}</button>
               ))}
             </div>
-          )}
-          <form className="composer" onSubmit={submit}>
-            <label className="sr-only" htmlFor="message">Message to Sooey</label>
-            <span aria-hidden="true" className="prompt-char">{">"}</span>
-            <input id="message" value={input} onChange={(event) => setInput(event.target.value)} maxLength={800}
-              disabled={loading} autoComplete="off" placeholder="Message #trough" />
-            {streaming ? (
-              <button className="quiet" type="button" onClick={stop} disabled={stopping}><Square size={12} /> {stopping ? "Stopping…" : "Stop generating"}</button>
-            ) : <button className="quiet" type="submit" disabled={loading || !input.trim()}>{loading ? "Booting…" : ready ? "Send" : "Boot & send"} <ArrowRight size={15} /></button>}
-          </form>
-        </section>
-
-        <aside className="sidebar" aria-label="Channel details">
-          <section className="panel roster">
-            <header className="panel-heading"><h2>Roster</h2><span>{ready ? "02" : "01"}</span></header>
-            <ul>
-              <li><strong className="sooey">@sooey</strong><span>{ready ? "CEO" : "CEO · OFFLINE"}</span></li>
-              <li><strong>guest_013</strong><span>YOU</span></li>
-            </ul>
-            <div className="metric">
-              <div><Activity size={15} aria-hidden="true" /><span>GROSS DOMESTIC PROSE</span></div>
-              <div className="word-count">{words.toLocaleString("en-US")} <small>WORDS GENERATED</small></div>
+            {streaming && <div className="line assistant">
+              <time>{messages.at(-1)?.time}</time><span className="nick">&lt;@sooey&gt;</span>
+              <p aria-live="off">{draftReply || "Typing…"} <span className="caret" aria-hidden="true">▌</span></p>
+            </div>}
+          </div>
+        ) : (
+          <div className="boot-stage">
+            <div className="boot-lines" aria-hidden="true"><span>00:00</span> <b>***</b> guest_013 has joined #trough</div>
+            <div className={loading ? "boot-card booting" : "boot-card"}>
+              <div className="boot-content">
+                <div className="boot-label"><Cpu size={15} aria-hidden="true" /> LOCAL INFERENCE</div>
+                <h3>{loading ? "Sooey is booting." : "Call Sooey."}</h3>
+                {loading ? (
+                  <BootProgress stage={stage} progress={progress} model={model} queued={queued} onCancel={cancelBoot} />
+                ) : (
+                  <>
+                    <p>First boot downloads the model. Your chat runs on this device.</p>
+                    <div className="boot-ticker" aria-label="Company ticker">
+                      <Activity className="ticker-icon" size={15} aria-hidden="true" />
+                      <strong>{acronym}</strong>
+                      <span className="sr-only" aria-live="polite">{slogan}</span>
+                      <TypedSlogan key={acronym} slogan={slogan} />
+                      <button className="quiet" type="button" aria-label="Next ticker headline"
+                        onClick={() => setBulletin((current) => (current + 1) % slogans.length)}>
+                        <ChevronRight size={16} aria-hidden="true" />
+                      </button>
+                    </div>
+                    <div className="boot-actions">
+                      <label className="model-select">
+                        <span className="sr-only">Model size</span>
+                        <select value={model} onChange={(event) => setModel(event.target.value as Model)}>
+                          {modelOptions.map((size) => <option key={size} value={size}>{size} · ~{models[size].download}</option>)}
+                        </select>
+                      </label>
+                      <button type="button" className="primary" onClick={() => void startBoot()}>{status === "error" ? "Retry boot" : "Boot Sooey"} <ArrowRight size={16} /></button>
+                    </div>
+                  </>
+                )}
+                {error && <p className="boot-error" role="alert">{error}</p>}
+              </div>
             </div>
-          </section>
-        </aside>
-      </div>
+          </div>
+        )}
 
-      <section className="bulletin" aria-label="Company ticker">
-        <span className="ticker-icon"><Activity size={17} aria-hidden="true" /></span>
-        <div aria-live="polite"><strong>{acronym}</strong><span>{slogan}</span></div>
-        <button type="button" aria-label="Next ticker headline" onClick={() => setBulletin((current) => (current + 1) % slogans.length)}><ChevronRight size={19} /></button>
+        {ready && messages.length <= 3 && (
+          <div className="suggestions" aria-label="Conversation starters">
+            {prompts.map((prompt) => (
+              <button type="button" key={prompt} onClick={() => sendMessage(prompt)}>{prompt}</button>
+            ))}
+          </div>
+        )}
+        <form className="composer" onSubmit={submit}>
+          <label className="sr-only" htmlFor="message">Message to Sooey</label>
+          <span aria-hidden="true" className="prompt-char">{">"}</span>
+          <input id="message" value={input} onChange={(event) => setInput(event.target.value)} maxLength={800}
+            disabled={loading} autoComplete="off" placeholder="Message #trough" />
+          {streaming ? (
+            <button className="quiet" type="button" onClick={stop} disabled={stopping}><Square size={12} /> {stopping ? "Stopping…" : "Stop generating"}</button>
+          ) : <button className="quiet" type="submit" disabled={loading || !input.trim()}>{loading ? "Booting…" : ready ? "Send" : "Boot & send"} <ArrowRight size={15} /></button>}
+        </form>
       </section>
 
       <footer><span>FICTIONAL COMPANY · POLITICAL SATIRE</span><span><ArrowDown size={12} /> MODEL DOWNLOAD · ON-DEVICE CHAT</span></footer>
