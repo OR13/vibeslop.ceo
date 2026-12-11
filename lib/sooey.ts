@@ -39,15 +39,16 @@ export const attachments = {
 export type Attachment = keyof typeof attachments;
 
 export function getAttachment(reply: string, request: string) {
-  const key = reply.match(/\[\[media:([a-z]+)\]\]/i)?.[1].toLowerCase();
-  if (key && Object.hasOwn(attachments, key)) return key as Attachment;
+  // An explicit request takes precedence over the model's choice.
+  if (/\b(show|play|hear|send|see|attach|watch)\b/i.test(request)) {
+    if (/\b(headquarters|parking lot)\b/i.test(request)) return "headquarters";
+    if (/\b(tv|television|crt)\b/i.test(request)) return "television";
+    if (/\b(modem|dial.up|handshake)\b/i.test(request)) return "modem";
+    if (/\b(hum|hard.drive)\b/i.test(request)) return "hum";
+  }
 
-  // An explicit request can still open one of the packaged assets if the model omits its marker.
-  if (!/\b(show|play|hear|send|see|attach|watch)\b/i.test(request)) return;
-  if (/\b(headquarters|parking lot)\b/i.test(request)) return "headquarters";
-  if (/\b(tv|television|crt)\b/i.test(request)) return "television";
-  if (/\b(modem|dial.up|handshake)\b/i.test(request)) return "modem";
-  if (/\b(hum|hard.drive)\b/i.test(request)) return "hum";
+  const key = reply.match(/\[\[media:([a-z]+)\]\]/i)?.[1].toLowerCase();
+  return key && Object.hasOwn(attachments, key) ? key as Attachment : undefined;
 }
 
 export function requestForSooey(text: string) {
