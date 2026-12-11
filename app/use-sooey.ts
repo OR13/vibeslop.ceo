@@ -32,10 +32,25 @@ function cleanReply(reply: string) {
   return clean.trimStart();
 }
 
-function summarizeInput(text: string) {
-  const words = text.match(/\S+/g) ?? [];
-  const snippet = words.slice(0, 9).join(" ");
-  return snippet.length > 76 || words.length > 9 ? `${snippet.slice(0, 76).trimEnd()}…` : snippet;
+function topicFromInput(text: string) {
+  const question = text.trim().replace(/^(?:changing the subject|new topic|anyway)[.!,:\s]+/i, "");
+  const words = question.match(/\S+/g) ?? [];
+  const snippet = words.slice(0, 11).join(" ");
+  return snippet.length > 80 || words.length > 11 ? `${snippet.slice(0, 80).trimEnd()}…` : snippet || text;
+}
+
+async function generateTopic(engine: WebWorkerMLCEngine, previous: string, question: string, reply: string) {
+  const summary = await engine.chat.completions.create({
+    messages: [
+      { role: "system", content: "Summarize the subject of the latest exchange as a short IRC channel topic. Use 3–8 words in plain text. Focus on the user's latest message and use the previous topic only to resolve references. Output the topic only." },
+      { role: "user", content: `Previous topic: ${previous}\nLatest message: ${question}\nReply excerpt: ${reply.slice(0, 500)}` },
+    ],
+    max_tokens: 36,
+    temperature: 0.15,
+    extra_body: { enable_thinking: false },
+  });
+  const text = cleanReply(visibleReply(summary.choices[0]?.message.content ?? "")).split(/\r?\n/, 1)[0];
+  return text?.trim().replace(/^Topic:\s*/i, "").slice(0, 100).trim();
 }
 
 export function useSooey() {
@@ -191,6 +206,13 @@ export function useSooey() {
         reply = cleanReply(visible);
         setDraftReply(reply);
       }
+      if (active.current === run && !run.stop && !hasTopic && reply.trim()) {
+        const nextTopic = await generateTopic(engine, topic, text, reply).catch(() => undefined);
+        if (active.current === run && !run.stop && nextTopic) {
+          setTopic(nextTopic);
+          hasTopic = true;
+        }
+      }
       if (active.current === run && reply.trim()) {
         append("assistant", reply.trim(), true, run.stop ? undefined : getAttachment(visibleReply(rawReply), text));
         turns.current = [...turns.current.slice(-9), { user: text, assistant: reply.trim() }];
@@ -205,7 +227,7 @@ export function useSooey() {
       }
     } finally {
       if (active.current === run) {
-        if (!hasTopic) setTopic(summarizeInput(text));
+        if (!hasTopic) setTopic(topicFromInput(text));
         if (run.stop) append("system", "Generation stopped.");
         active.current = null;
         setStreaming(false);
