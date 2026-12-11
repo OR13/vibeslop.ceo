@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 const title = "vibeslop.ceo — Few understand Sooey Super Intelligence (SSI).";
-const description = "Argue with Sooey, the fictional AI CEO of slop, in a browser-local IRC terminal.";
+const description = "Argue with Sooey, the fictional AI CEO of a security startup, in a browser-local IRC terminal.";
 
 export const metadata: Metadata = {
   title,

@@ -2,14 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { InitProgressReport, WebWorkerMLCEngine } from "@mlc-ai/web-llm";
-import { channel, formatTopic, getAttachment, greeting, models, systemPrompt, type Attachment, type Model } from "@/lib/sooey";
+import { channel, formatTopic, getAttachment, models, systemPrompt, visitorNick, type Attachment, type Model } from "@/lib/sooey";
 
 type Status = "idle" | "loading" | "ready" | "error";
 type Role = "user" | "assistant" | "system";
 type Message = { id: number; role: Role; text: string; time: string; generated?: boolean; attachment?: Attachment };
 type Turn = { user: string; assistant: string };
 type Connection = { worker: Worker; engine?: WebWorkerMLCEngine };
-const initialNotice: Message = { id: 0, role: "system", time: "00:00", text: `guest_013 has joined ${channel}` };
+const initialNotice: Message = { id: 0, role: "system", time: "00:00", text: `${visitorNick} has joined ${channel}` };
 
 function visibleReply(raw: string) {
   const text = raw.trimStart();
@@ -32,17 +32,10 @@ function cleanReply(reply: string) {
   return clean.trimStart();
 }
 
-function topicFromInput(text: string) {
-  const question = text.trim().replace(/^(?:changing the subject|new topic|anyway)[.!,:\s]+/i, "");
-  const words = question.match(/\S+/g) ?? [];
-  const snippet = words.slice(0, 11).join(" ");
-  return snippet.length > 80 || words.length > 11 ? `${snippet.slice(0, 80).trimEnd()}…` : snippet || text;
-}
-
 async function generateTopic(engine: WebWorkerMLCEngine, previous: string, question: string, reply: string) {
   const summary = await engine.chat.completions.create({
     messages: [
-      { role: "system", content: "Summarize the subject of the latest exchange as a short IRC channel topic. Use 3–8 words in plain text. Focus on the user's latest message and use the previous topic only to resolve references. Output the topic only." },
+      { role: "system", content: "Summarize the subject of the latest exchange as a short IRC channel topic. Use 3–8 words in plain text. Focus on the latest exchange and use the previous topic only to resolve references. Keep named politicians and partisan references out of the topic. Output the topic only." },
       { role: "user", content: `Previous topic: ${previous}\nLatest message: ${question}\nReply excerpt: ${reply.slice(0, 500)}` },
     ],
     max_tokens: 36,
@@ -57,7 +50,7 @@ export function useSooey() {
   const [stage, setStage] = useState<"gpu" | "runtime">("gpu");
   const [progress, setProgress] = useState<InitProgressReport>();
   const [error, setError] = useState("");
-  const [topic, setTopic] = useState("Global consensus pending your reply");
+  const [topic, setTopic] = useState("No topic yet");
   const [messages, setMessages] = useState<Message[]>([initialNotice]);
   const [streaming, setStreaming] = useState(false);
   const [stopping, setStopping] = useState(false);
@@ -140,7 +133,6 @@ export function useSooey() {
       bootAttempt.current = null;
       setStatus("ready");
       append("system", `@sooey has joined ${channel} · local inference online`);
-      if (!turns.current.length) append("assistant", greeting);
       return true;
     } catch (cause) {
       if (bootAttempt.current !== attempt) return;
@@ -188,7 +180,11 @@ export function useSooey() {
         ],
         stream: true,
         max_tokens: 520,
-        temperature: 0.85,
+        temperature: 1.05,
+        top_p: 0.94,
+        frequency_penalty: 0.35,
+        presence_penalty: 0.25,
+        seed: crypto.getRandomValues(new Uint32Array(1))[0] & 0x7fffffff,
         extra_body: { enable_thinking: false },
       });
       for await (const chunk of stream) {
@@ -213,7 +209,7 @@ export function useSooey() {
         }
       }
       if (active.current === run && reply.trim()) {
-        append("assistant", reply.trim(), true, run.stop ? undefined : getAttachment(visibleReply(rawReply), text));
+        append("assistant", reply.trim(), true, run.stop ? undefined : getAttachment(visibleReply(rawReply)));
         turns.current = [...turns.current.slice(-9), { user: text, assistant: reply.trim() }];
       } else if (active.current === run && !run.stop) {
         append("system", "Sooey returned an empty reply. Try sending again.");
@@ -226,7 +222,6 @@ export function useSooey() {
       }
     } finally {
       if (active.current === run) {
-        if (!hasTopic) setTopic(topicFromInput(text));
         if (run.stop) append("system", "Generation stopped.");
         active.current = null;
         setStreaming(false);

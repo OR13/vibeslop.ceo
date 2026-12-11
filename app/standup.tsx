@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Image from "next/image";
 import { Activity, ArrowDown, ArrowRight, ChevronRight, Cpu, Hash, Square, Terminal } from "lucide-react";
-import { attachments, channel, models, prompts, slogans, type Attachment, type Model } from "@/lib/sooey";
+import { attachments, channel, models, prompts, slogans, visitorNick, type Attachment, type Model } from "@/lib/sooey";
 import { BootBackdrop } from "./boot-backdrop";
 import { useSooey } from "./use-sooey";
 
@@ -90,7 +90,7 @@ export function Standup() {
   const { status, stage, progress, error, topic, messages, streaming, stopping, draftReply, boot, cancelBoot, send, stop } = useSooey();
   const [model, setModel] = useState<Model>("2B");
   const [input, setInput] = useState("");
-  const [bulletin, setBulletin] = useState(16);
+  const [bulletin, setBulletin] = useState(0);
   const [queued, setQueued] = useState(false);
   const transcript = useRef<HTMLDivElement>(null);
   const atBottom = useRef(true);
@@ -164,7 +164,7 @@ export function Standup() {
               {messages.map(({ id, role, text, time, attachment }) => (
                 <div className={`line ${role}`} key={id}>
                   <time>{time}</time>
-                  <span className="nick">{role === "assistant" ? "<@sooey>" : role === "user" ? "<guest_013>" : "***"}</span>
+                  <span className="nick">{role === "assistant" ? "<@sooey>" : role === "user" ? `<${visitorNick}>` : "***"}</span>
                   <div className="message-body"><p>{text}</p>{attachment && <ReplyAttachment attachment={attachment} />}</div>
                 </div>
               ))}
@@ -176,7 +176,7 @@ export function Standup() {
           </div>
         ) : (
           <div className="boot-stage">
-            <div className="boot-lines" aria-hidden="true"><span>00:00</span> <b>***</b> guest_013 has joined {channel}</div>
+            <div className="boot-lines" aria-hidden="true"><span>00:00</span> <b>***</b> {visitorNick} has joined {channel}</div>
             <div className={loading ? "boot-card booting" : "boot-card"}>
               <BootBackdrop />
               <div className="boot-content">
@@ -214,7 +214,7 @@ export function Standup() {
           </div>
         )}
 
-        {ready && messages.length <= 3 && (
+        {ready && !messages.some(({ role }) => role === "user") && (
           <div className="suggestions" aria-label="Conversation starters">
             {prompts.map((prompt) => (
               <button type="button" key={prompt} onClick={() => sendMessage(prompt)}>{prompt}</button>
@@ -232,7 +232,7 @@ export function Standup() {
         </form>
       </section>
 
-      <footer><span>FICTIONAL COMPANY · POLITICAL SATIRE</span><span><ArrowDown size={12} /> MODEL DOWNLOAD · ON-DEVICE CHAT</span></footer>
+      <footer><span>FICTIONAL COMPANY · TECH SATIRE</span><span><ArrowDown size={12} /> MODEL DOWNLOAD · ON-DEVICE CHAT</span></footer>
       <noscript>Enable JavaScript to boot Sooey and use the terminal.</noscript>
     </main>
   );

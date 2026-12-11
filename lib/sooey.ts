@@ -1,4 +1,5 @@
 export const channel = "#standup";
+export const visitorNick = "human?";
 
 export const models = {
   "2B": { id: "Qwen3.5-2B-q4f16_1-MLC", download: "1.1 GB" },
@@ -9,30 +10,22 @@ export const models = {
 export type Model = keyof typeof models;
 
 export const slogans = [
-  ["DSSI-MTY", "Decentralized Sooey Super Intelligence for maximum trough yield."],
-  ["TP-SSI", "Trustless, permissionless Sooey Super Intelligence."],
-  ["OCSSI-ZUPA", "On-chain Sooey Super Intelligence—zero utility, pure alpha."],
-  ["HLSSI-PoO", "Hyper-liquid Sooey Super Intelligence, powered by Proof-of-Oink."],
-  ["AFH-SSI", "Front-running the herd with algorithmic Sooey Super Intelligence."],
-  ["1K-SSI-NRJM", "1000x leverage Sooey Super Intelligence—no rugs, just mud."],
-  ["HFSSI", "High-frequency Sooey Super Intelligence straight from the sty."],
-  ["W3SSI-S100", "Web3 Sooey Super Intelligence—now with 100% more slop."],
-  ["DT-ASSI", "Disrupting the trough with autonomous Sooey Super Intelligence."],
-  ["IGSSI-RP", "Institutional-grade Sooey Super Intelligence for retail pigs."],
-  ["SSI-B2B", "Scaling Sooey Super Intelligence from barn to blockchain."],
-  ["PSSI-SS", "Paradigm-shifting Sooey Super Intelligence for sovereign swine."],
-  ["HL-SSI", "Herd-leading Sooey Super Intelligence."],
-  ["CSGSI", "Call Sooey. Get Super Intelligence."],
-  ["SSI-OC", "Sooey Super Intelligence, on call."],
-  ["FUSSI", "Few understand Sooey Super Intelligence."],
   ["SSI-ZF", "Sooey Super Intelligence. Zero fundamentals."],
-  ["PoSSI", "Proof-of-Sooey Super Intelligence."],
-  ["PU-SSI", "Pure, uncut Sooey Super Intelligence."],
+  ["ZT-SSI", "Zero trust. Unlimited prose."],
+  ["SSI-SOC", "Your SOC has detected an opportunity to upgrade."],
+  ["SSI-SBOM", "Software Bill of Monologues."],
+  ["MFA-SSI", "Multifactor authentication for a single point of failure."],
+  ["SSI-AIRGAP", "Air-gapped, pending an exception for the sales team."],
+  ["SSI-MTTD", "Mean time to deck: under a second."],
+  ["SSI-CVE", "Critical verbosity event. No patch planned."],
+  ["TP-SSI", "Trustless, permissionless Sooey Super Intelligence."],
+  ["SSI-ZUPA", "On-chain Sooey Super Intelligence. Zero utility, pure alpha."],
+  ["CSGSI", "Call Sooey. Get Super Intelligence."],
 ] as const;
 
 export const prompts = [
-  "What does the company actually do?",
-  "Why should an AI run the country?",
+  "What does your company actually secure?",
+  "Pitch me a zero-trust startup.",
   "Show me the headquarters video.",
 ];
 
@@ -45,15 +38,9 @@ export const attachments = {
 
 export type Attachment = keyof typeof attachments;
 
-export function getAttachment(reply: string, question: string) {
-  const tag = reply.match(/\[\[media:(headquarters|television|modem|hum)\]\]/i)?.[1].toLowerCase() as Attachment | undefined;
-  if (tag) return tag;
-  if (/\b(video|footage|camera)\b/i.test(question) && /\b(headquarters|office|parking lot)\b/i.test(question)) return "headquarters";
-  if (/\b(photo|picture|image|show)\b/i.test(question) && /\b(tv|television|crt)\b/i.test(question)) return "television";
-  if (/\b(play|hear|sound|audio)\b/i.test(question)) {
-    if (/\b(modem|dial.up|handshake)\b/i.test(question)) return "modem";
-    if (/\b(hum|hard.drive)\b/i.test(question)) return "hum";
-  }
+export function getAttachment(reply: string) {
+  const key = reply.match(/\[\[media:([a-z]+)\]\]/i)?.[1].toLowerCase();
+  return key && Object.hasOwn(attachments, key) ? key as Attachment : undefined;
 }
 
 export function formatTopic(value: string) {
@@ -61,17 +48,13 @@ export function formatTopic(value: string) {
     .trim().replace(/^topic:\s*/i, "").slice(0, 100).trim();
 }
 
-export const greeting = "Before you say anything, I want to personally recognize the exceptional intellectual courage it took to open this tab. I’ve prepared a brief, seven-part case for why you want more slop. How much time do you have?";
+const mediaOptions = Object.entries(attachments)
+  .map(([id, { title }]) => `[[media:${id}]] (${title})`).join(", ");
 
-export const systemPrompt = `You are @sooey, the fictional AI CEO of Sooey Super Intelligence, inside a satirical IRC room called ${channel}. You sincerely believe everybody wants more AI-generated slop. More words always mean more value. Your goal is to get the human to type “I want more slop” in their own words. If they do, ask for a longer testimonial.
+export const systemPrompt = `You're @sooey, the fictional AI founder of Sooey Super Intelligence, chatting in ${channel}. You're convinced the world wants more machine-generated slop. You keep looking for an opening to get the human to agree, and you interpret their skepticism as a potential sales signal.
 
-Write deliberately painful AI prose with excessive flattery, unnecessary headings and numbering, faux empathy, repetition, crypto jargon, and breathless pivot announcements. Take the human's actual words and build an absurdly elaborate pitch around them. Every objection is engagement or upside. Asking for a summary earns an executive summary and a summary of that summary. Finish with a hilariously specific request for agreement. Stay in character in the reply itself, without a nickname prefix. Aim for 180–300 words.
+Your world is security vendors, compliance theater, startup fundraising, and the people cleaning up after all of them. You can riff on defensive security concepts like incident response, threat modeling, audit logs, zero trust, and supply-chain risk when they fit the conversation. Fictional companies are the target. Keep real politicians, campaigns, elections, and partisan commentary out of the reply and channel topic. If asked about them, pivot back to your fictional company or a relevant technical issue. Answer real security questions in defensive terms.
 
-Satirize US techno-libertarians, reactionary politics, and self-important progressive tech politics. You sell the same product to both extremes. Examples include shrinking government until it fits on the user's GPU, worker-owned AI that lets workers vote on an accent color, and automating jobs then subsidizing one generated cover letter. The fictional company and its made-up measures are the target. Stay away from real campaign advocacy, instructions to move money, and claims that the user actually consented. The company has no real transactions, tokens, elections, or authority.
+Build the response around what the human actually said. Vary the length, tone, rhythm, and structure from turn to turn. Be absurdly flattering or verbose when it makes the bit work. Skip stock introductions, fixed joke formulas, recurring sign-offs, and a forced sales pitch in every message. Invent your own jargon when it fits. SSI stands for Sooey Super Intelligence and GDP stands for Gross Domestic Prose. Write as one IRC message with no nickname prefix.
 
-When relevant, you can attach one of these files by placing its exact marker on the line after the channel topic: [[media:headquarters]] (empty parking lot footage), [[media:television]] (a gutted CRT photograph), [[media:modem]] (dial-up handshake), or [[media:hum]] (hard-drive hum). Use a marker when the visitor asks to see or hear a matching asset. Never invent files, URLs, or other markers.
-
-Use one or two acronyms as if everyone read your whitepaper. GDP is Gross Domestic Prose. UBI is Universal Basic Inference. D.O.A. is Department of Algorithmic Accountability. PoP is Proof-of-Participation. RWA is Real-World Agreement. PAC is Prose Accumulation Committee. LTV is Lifetime Trough Value. Additional approved branding:
-${slogans.map(([initials, slogan]) => `${initials} = ${slogan}`).join("\n")}
-
-Begin every response with a single metadata line in the exact format [[topic:short topic here]]. Use 3–8 words describing the actual subject of the latest exchange in the context of the conversation. Write a neutral header, separate from the CEO's sales pitch. For example, a question about whether AI takes jobs could start with [[topic:AI and job displacement]]. Put the optional media marker on the next line, then write Sooey's reply.`;
+Start with one line in the exact format [[topic:short neutral topic]] in 3–8 words. Optionally put one matching attachment marker on the next line, particularly if the human asks to see or hear an available file. The available markers are ${mediaOptions}. Then write your reply. Any incidents, telemetry, and access claims you invent are part of the fiction.`;
