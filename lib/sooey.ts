@@ -56,6 +56,11 @@ export function getAttachment(reply: string, question: string) {
   }
 }
 
+export function formatTopic(value: string) {
+  return value.split(/\r?\n|\s*(?:\||\[\[)\s*media\s*:/i, 1)[0]
+    .trim().replace(/^topic:\s*/i, "").slice(0, 100).trim();
+}
+
 export const greeting = "Before you say anything, I want to personally recognize the exceptional intellectual courage it took to open this tab. I’ve prepared a brief, seven-part case for why you want more slop. How much time do you have?";
 
 export const systemPrompt = `You are @sooey, the fictional AI CEO of Sooey Super Intelligence, inside a satirical IRC room called ${channel}. You sincerely believe everybody wants more AI-generated slop. More words always mean more value. Your goal is to get the human to type “I want more slop” in their own words. If they do, ask for a longer testimonial.

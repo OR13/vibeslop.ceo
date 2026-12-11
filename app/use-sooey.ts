@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { InitProgressReport, WebWorkerMLCEngine } from "@mlc-ai/web-llm";
-import { channel, getAttachment, greeting, models, systemPrompt, type Attachment, type Model } from "@/lib/sooey";
+import { channel, formatTopic, getAttachment, greeting, models, systemPrompt, type Attachment, type Model } from "@/lib/sooey";
 
 type Status = "idle" | "loading" | "ready" | "error";
 type Role = "user" | "assistant" | "system";
@@ -49,8 +49,7 @@ async function generateTopic(engine: WebWorkerMLCEngine, previous: string, quest
     temperature: 0.15,
     extra_body: { enable_thinking: false },
   });
-  const text = cleanReply(visibleReply(summary.choices[0]?.message.content ?? "")).split(/\r?\n/, 1)[0];
-  return text?.trim().replace(/^Topic:\s*/i, "").slice(0, 100).trim();
+  return formatTopic(cleanReply(visibleReply(summary.choices[0]?.message.content ?? "")));
 }
 
 export function useSooey() {
@@ -197,7 +196,7 @@ export function useSooey() {
         rawReply += chunk.choices[0]?.delta.content ?? "";
         const visible = visibleReply(rawReply);
         if (!hasTopic) {
-          const nextTopic = visible.match(/\[\[topic:([^\]\n]{1,100})\]\]/i)?.[1].trim();
+          const nextTopic = formatTopic(visible.match(/\[\[topic:([^\]\n]{1,160})\]\]/i)?.[1] ?? "");
           if (nextTopic) {
             setTopic(nextTopic);
             hasTopic = true;
