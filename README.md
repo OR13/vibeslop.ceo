@@ -11,6 +11,3 @@ WebLLM downloads the selected Qwen3.5 checkpoint and caches its artifacts in
 the browser. The boot video is cached separately and shown only on the boot card.
 The text-only chat and #standup channel topic are generated in a Web Worker.
 Chat lives in tab memory and clears on refresh. The model options are 2B, 4B, and 9B.
-
-The landfill footage and poster are adapted from the
-[OR13 brand assets](https://or13.io/).

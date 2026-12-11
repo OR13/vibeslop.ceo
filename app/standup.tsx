@@ -175,7 +175,7 @@ export function Standup() {
         <>
           <header className="mast">
             <div className="wordmark"><span className="brand-mark"><Terminal size={19} aria-hidden="true" /></span> vibeslop<span className="domain">.ceo</span></div>
-            <span className="local"><span className="led" /> LOCAL TERMINAL</span>
+            <a className="source-link" href="https://github.com/OR13/vibeslop.ceo">view source</a>
           </header>
 
           <section className="intro" aria-labelledby="tagline">

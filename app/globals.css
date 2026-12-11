@@ -23,7 +23,7 @@ body {
 button, input, select { font: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: default; opacity: .47; }
-button:focus-visible, select:focus-visible, input:focus-visible, [tabindex]:focus-visible {
+button:focus-visible, select:focus-visible, input:focus-visible, .source-link:focus-visible, [tabindex]:focus-visible {
   outline: 2px solid var(--green);
   outline-offset: 3px;
 }
@@ -36,8 +36,9 @@ h1, h2, h3, p { margin: 0; }
 .wordmark { font-size: 16px; font-weight: 700; letter-spacing: -.05em; }
 .brand-mark { display: grid; place-items: center; width: 30px; height: 30px; margin-right: 11px; color: var(--orange); border: 1px solid #624738; background: #29201a; }
 .domain { color: var(--orange); }
-.local, .link-state { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
-.local { color: var(--green); font-size: 10px; letter-spacing: .1em; }
+.link-state { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+.source-link { color: var(--green); font-size: 12px; padding-block: 6px; text-underline-offset: 3px; }
+.source-link:hover { color: var(--orange); }
 .led { display: inline-block; flex: none; width: 6px; height: 6px; background: currentColor; border-radius: 50%; }
 .quiet {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px; color: var(--text);
