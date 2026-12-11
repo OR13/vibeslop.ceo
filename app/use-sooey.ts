@@ -2,13 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { InitProgressReport, WebWorkerMLCEngine } from "@mlc-ai/web-llm";
-import { channel, formatTopic, getAttachment, models, systemPrompt, visitorNick, type Attachment, type Model } from "@/lib/sooey";
+import { channel, formatTopic, getAttachment, models, replyFormat, systemPrompt, visitorNick, type Attachment, type Model } from "@/lib/sooey";
 
 type Status = "idle" | "loading" | "ready" | "error";
 type Role = "user" | "assistant" | "system";
 type Message = { id: number; role: Role; text: string; time: string; generated?: boolean; attachment?: Attachment };
 type Turn = { user: string; assistant: string };
 type Connection = { worker: Worker; engine?: WebWorkerMLCEngine };
+const instructions = `${systemPrompt}\n\n${replyFormat}`;
 const initialNotice: Message = { id: 0, role: "system", time: "00:00", text: `${visitorNick} has joined ${channel}` };
 
 function visibleReply(raw: string) {
@@ -157,11 +158,12 @@ export function useSooey() {
     let rawReply = "";
     let reply = "";
     let hasTopic = false;
+    let attachment: Attachment | undefined;
 
     try {
       // Leave room for the chat template and reply inside the model's 4K context.
       const history: Turn[] = [];
-      let budget = 2900 - (await engine.tokenize(systemPrompt + text)).length;
+      let budget = 2900 - (await engine.tokenize(instructions + text)).length;
       if (budget < 0) throw new Error("Input exceeds context budget");
       for (const turn of [...turns.current].reverse()) {
         budget -= (await engine.tokenize(turn.user + turn.assistant)).length + 20;
@@ -169,48 +171,55 @@ export function useSooey() {
         history.unshift(turn);
       }
       if (run.stop || active.current !== run) return true;
-      const stream = await engine.chat.completions.create({
-        messages: [
-          { role: "system", content: systemPrompt },
-          ...history.flatMap(({ user, assistant }) => [
-            { role: "user" as const, content: user },
-            { role: "assistant" as const, content: assistant },
-          ]),
-          { role: "user", content: text },
-        ],
-        stream: true,
-        max_tokens: 520,
-        temperature: 1.05,
-        top_p: 0.94,
-        frequency_penalty: 0.35,
-        presence_penalty: 0.25,
-        seed: crypto.getRandomValues(new Uint32Array(1))[0] & 0x7fffffff,
-        extra_body: { enable_thinking: false },
-      });
-      for await (const chunk of stream) {
-        if (active.current !== run || run.stop) break;
-        rawReply += chunk.choices[0]?.delta.content ?? "";
-        const visible = visibleReply(rawReply);
-        if (!hasTopic) {
-          const nextTopic = formatTopic(visible.match(/\[\[topic:([^\]\n]{1,160})\]\]/i)?.[1] ?? "");
-          if (nextTopic) {
-            setTopic(nextTopic);
-            hasTopic = true;
+      const conversation = [
+        ...history.flatMap(({ user, assistant }) => [
+          { role: "user" as const, content: user },
+          { role: "assistant" as const, content: assistant },
+        ]),
+        { role: "user" as const, content: text },
+      ];
+      const attempts = [
+        { instructions, temperature: 1.05 },
+        { instructions: `${systemPrompt}\n\nReply in plain text without metadata. Keep it short and pivot to the company's work if the question is outside the setting.`, temperature: 0.75 },
+      ];
+
+      for (const attempt of attempts) {
+        rawReply = "";
+        const stream = await engine.chat.completions.create({
+          messages: [{ role: "system", content: attempt.instructions }, ...conversation],
+          stream: true,
+          max_tokens: 520,
+          temperature: attempt.temperature,
+          top_p: 0.94,
+          frequency_penalty: 0.35,
+          presence_penalty: 0.25,
+          seed: crypto.getRandomValues(new Uint32Array(1))[0] & 0x7fffffff,
+          extra_body: { enable_thinking: false },
+        });
+        for await (const chunk of stream) {
+          if (active.current !== run || run.stop) break;
+          rawReply += chunk.choices[0]?.delta.content ?? "";
+          const visible = visibleReply(rawReply);
+          if (!hasTopic) {
+            const nextTopic = formatTopic(visible.match(/\[\[topic:([^\]\n]{1,160})\]\]/i)?.[1] ?? "");
+            if (nextTopic) {
+              setTopic(nextTopic);
+              hasTopic = true;
+            }
           }
+          reply = cleanReply(visible);
+          setDraftReply(reply);
         }
-        reply = cleanReply(visible);
-        setDraftReply(reply);
+        attachment = getAttachment(visibleReply(rawReply));
+        if (reply.trim() || attachment || run.stop || active.current !== run) break;
       }
       if (active.current === run && !run.stop && !hasTopic && reply.trim()) {
         const nextTopic = await generateTopic(engine, topic, text, reply).catch(() => undefined);
-        if (active.current === run && !run.stop && nextTopic) {
-          setTopic(nextTopic);
-          hasTopic = true;
-        }
+        if (active.current === run && !run.stop && nextTopic) setTopic(nextTopic);
       }
-      if (active.current === run && reply.trim()) {
-        append("assistant", reply.trim(), true, run.stop ? undefined : getAttachment(visibleReply(rawReply)));
-        turns.current = [...turns.current.slice(-9), { user: text, assistant: reply.trim() }];
+      if (active.current === run && (reply.trim() || (attachment && !run.stop))) {
+        append("assistant", reply.trim(), true, run.stop ? undefined : attachment);
+        if (reply.trim()) turns.current = [...turns.current.slice(-9), { user: text, assistant: reply.trim() }];
       } else if (active.current === run && !run.stop) {
         append("system", "Sooey returned an empty reply. Try sending again.");
       }
