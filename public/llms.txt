@@ -1,7 +1,11 @@
 # vibeslop.ceo
 
-> A fictional IRC terminal featuring Sooey, a browser-local AI CEO selling
-> security subscriptions for the end of digital trust.
+> A free, browser-local IRC-style AI chatbot and cybersecurity satire. Sooey is
+> a fictional AI CEO selling imaginary subscriptions for the end of digital trust.
 
-- [#standup](https://vibeslop.ceo/): the single public page.
-- Chats take place on the visitor's device and are absent from the public site.
+- [Open #standup](https://vibeslop.ceo/): Run the chat in a WebGPU-enabled browser.
+- [About the chat](https://vibeslop.ceo/about/): Read about browser requirements,
+  on-device inference, privacy, and vCon transcript downloads.
+- [Source code](https://github.com/OR13/vibeslop.ceo): View the implementation.
+
+Messages stay in the visitor's browser tab and are absent from the public site.

@@ -163,6 +163,13 @@ body:has(.session) { overflow: hidden; overscroll-behavior: none; }
 
 footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px 14px; padding: 13px 0 17px; color: var(--muted); font-size: 9px; letter-spacing: .07em; }
 footer span { display: inline-flex; align-items: center; gap: 4px; }
+footer .source-link { padding-block: 0; font-size: inherit; letter-spacing: normal; }
+
+.about-copy { max-width: 680px; padding: clamp(28px, 6vw, 64px) 0; }
+.about-copy h1 { margin-bottom: 16px; font: 800 clamp(35px, 6vw, 62px)/1.05 var(--sans); letter-spacing: -.055em; }
+.about-copy h2 { margin: 27px 0 6px; color: var(--green); font-size: 15px; }
+.about-copy p { color: var(--text); line-height: 1.65; }
+.about-copy > .source-link { display: inline-block; margin-top: 6px; font-size: 14px; }
 
 @media (max-width: 840px) {
   .shell { width: calc(100% - 40px); }

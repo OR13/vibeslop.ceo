@@ -17,7 +17,7 @@ async function loadClip(signal: AbortSignal) {
   const cached = await cache?.match(clip).catch(() => undefined);
   if (cached) return cached.blob();
 
-  const response = await fetch(clip, { signal });
+  const response = await fetch(clip, { signal, priority: "low" });
   if (!response.ok) throw new Error(`Boot video HTTP ${response.status}`);
   if (cache) void cache.put(clip, response.clone()).catch(() => {});
   return response.blob();
@@ -37,15 +37,21 @@ export function BootBackdrop() {
     const controller = new AbortController();
     let objectUrl: string | undefined;
 
-    void loadClip(controller.signal).then((blob) => {
-      if (controller.signal.aborted) return;
-      objectUrl = URL.createObjectURL(blob);
-      setSource(objectUrl);
-    }).catch(() => {
-      if (!controller.signal.aborted) setSource(clip);
-    });
+    function start() {
+      void loadClip(controller.signal).then((blob) => {
+        if (controller.signal.aborted) return;
+        objectUrl = URL.createObjectURL(blob);
+        setSource(objectUrl);
+      }).catch(() => {
+        if (!controller.signal.aborted) setSource(clip);
+      });
+    }
+
+    if (document.readyState === "complete") start();
+    else window.addEventListener("load", start, { once: true });
 
     return () => {
+      window.removeEventListener("load", start);
       controller.abort();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };

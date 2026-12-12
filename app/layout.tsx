@@ -1,8 +1,6 @@
 import type { Metadata, Viewport } from "next";
+import { siteOrigin } from "@/lib/site";
 import "./globals.css";
-
-const title = "vibeslop.ceo — Few understand Sooey Super Intelligence (SSI).";
-const description = "An on-device IRC chat with Sooey, a fictional security CEO preparing for a collapse of digital trust.";
 
 export const viewport: Viewport = {
   viewportFit: "cover",
@@ -10,11 +8,7 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title,
-  description,
-  metadataBase: new URL("https://vibeslop.ceo"),
-  alternates: { canonical: "/" },
-  openGraph: { title, description, url: "/", type: "website", images: ["/media/landfill.webp"] },
+  metadataBase: new URL(siteOrigin),
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

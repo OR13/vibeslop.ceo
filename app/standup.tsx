@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import Link from "next/link";
 import { Activity, ArrowDown, ArrowRight, ChevronRight, Cpu, Download, Hash, Square, Terminal } from "lucide-react";
 import { assistantNick, channel, models, slogans, visitorNick, type Model } from "@/lib/sooey";
+import { sourceUrl } from "@/lib/site";
 import { createTranscriptVCon } from "@/lib/vcon";
 import { BootBackdrop } from "./boot-backdrop";
 import { useSooey, type TokenMeter } from "./use-sooey";
@@ -175,7 +177,7 @@ export function Standup() {
         <>
           <header className="mast">
             <div className="wordmark"><span className="brand-mark"><Terminal size={19} aria-hidden="true" /></span> vibeslop<span className="domain">.ceo</span></div>
-            <a className="source-link" href="https://github.com/OR13/vibeslop.ceo">view source</a>
+            <a className="source-link" href={sourceUrl}>view source</a>
           </header>
 
           <section className="intro" aria-labelledby="tagline">
@@ -234,7 +236,7 @@ export function Standup() {
                   <BootProgress stage={stage} progress={progress} model={model} queued={queued} onCancel={cancelBoot} />
                 ) : (
                   <>
-                    <p>First boot downloads the model. Your chat runs on this device.</p>
+                    <p>A free IRC-style chat with a fictional AI security CEO. First boot downloads a model that runs on this device.</p>
                     <div className="boot-ticker" aria-label="Company ticker">
                       <Activity className="ticker-icon" size={15} aria-hidden="true" />
                       <strong>{acronym}</strong>
@@ -280,7 +282,7 @@ export function Standup() {
         </form>
       </section>
 
-      {!ready && <footer><span>FICTIONAL COMPANY · TECH SATIRE</span><span><ArrowDown size={12} /> MODEL DOWNLOAD · ON-DEVICE CHAT</span></footer>}
+      {!ready && <footer><span>FICTIONAL COMPANY · TECH SATIRE</span><Link className="source-link" href="/about/" prefetch={false}>About the chat</Link><span><ArrowDown size={12} /> MODEL DOWNLOAD · ON-DEVICE CHAT</span></footer>}
       <noscript>Enable JavaScript to boot Sooey and use the terminal.</noscript>
     </main>
   );
